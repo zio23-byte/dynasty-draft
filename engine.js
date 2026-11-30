@@ -35,7 +35,7 @@
                stl: r[12] == null ? 1.0 * pf : r[12], blk: r[13] == null ? (big ? 1.2 : 0.35) * pf : r[13] },
         est, pace: pf, hof: !!r[14], as: r[15], rings: r[16], mvp: r[17], dpoy: r[18],
         roles: (r[19] || "").split("").filter(Boolean),
-        ws48: r[20], bpmEst: r[21] == null, fmvp: r[22], an1: r[23], an2: r[24], an3: r[25], ad1: r[26], ad2: r[27], g: r[28], season: r[31] || null
+        ws48: r[20], bpmEst: r[21] == null, fmvp: r[22], an1: r[23], an2: r[24], an3: r[25], ad1: r[26], ad2: r[27], g: r[28], dbpm: r[31] == null ? null : r[31], season: r[32] || null
       };
       p.bpm = r[21] == null ? Math.round(50 * (p.ws48 - 0.10) * 10) / 10 : r[21];
       p.raw = W.pts * p.adj.pts + W.reb * p.adj.reb + W.ast * p.adj.ast + W.stl * p.adj.stl + W.blk * p.adj.blk;
@@ -63,7 +63,7 @@
     const all = CONFIG.slots.map(s => lineup[s]).filter(Boolean);
     const six = lineup["6TH"];
     const notes = [];
-    const add = (v, label) => { if (v) notes.push({ v, label }); };
+    const add = (v, label, keep) => { if (v || keep) notes.push({ v, label }); };
     const f = r => st.filter(p => has(p, r));
 
     const pg = f("P");
@@ -73,8 +73,17 @@
     else add(sh.length >= 3 ? 3 : sh.length === 2 ? 2 : sh.length === 1 ? -1 : -4,
       sh.length >= 2 ? `Spacing: ${who(sh)}` : sh.length === 1 ? `Thin spacing: only ${who(sh)} can shoot` : "No shooters, the paint is clogged");
     add(rp.length ? 3 : -4, rp.length ? `Rim protection: ${who(rp)}` : "Nobody protects the rim");
-    add(sd.length >= 2 ? 3 : sd.length ? 2 : -3, sd.length ? `Perimeter defence: ${who(sd)}` : "Nobody can guard the perimeter");
-    if (!rp.length && !sd.length) add(-2, "Can't get stops inside or outside");
+    // Perimeter defence is graded: lockdown stoppers earn a bonus; otherwise the guards' and wings' defensive
+    // box plus/minus decides whether the D is fine, leaky or a real problem (eras without the stat count as average).
+    const per = st.filter(p => p.pos.some(x => x === "PG" || x === "SG" || x === "SF"));
+    const dv = per.map(p => p.dbpm == null ? 0 : p.dbpm);
+    const avgD = dv.length ? dv.reduce((a, b) => a + b, 0) / dv.length : 0;
+    let perimOK = sd.length > 0;
+    if (sd.length) add(sd.length >= 2 ? 3 : 2, `Perimeter defence: ${who(sd)}`);
+    else if (avgD >= -0.75) { perimOK = true; add(0, `Solid perimeter defence, no lockdown stopper (avg DBPM ${avgD >= 0 ? "+" : ""}${avgD.toFixed(1)})`, true); }
+    else if (avgD >= -1.75) add(-1, `Leaky perimeter defence (avg DBPM ${avgD.toFixed(1)})`);
+    else add(-3, `Nobody can guard the perimeter (avg DBPM ${avgD.toFixed(1)})`);
+    if (!rp.length && !perimOK) add(-2, "Can't get stops inside or outside");
     add(rb.length ? 1.5 : -1.5, rb.length ? `Owns the glass: ${who(rb)}` : "Loses the rebounding battle");
     // Stars coexist when they can play off the ball; the clash comes from ball-dominant scorers who can't shoot
     const glue = all.filter(p => has(p, "G"));
