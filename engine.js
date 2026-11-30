@@ -9,7 +9,8 @@
     impactWeight: 0.6,                  // weight of advanced impact (BPM + WS/48)
     benchWeight: 0.4,                   // 6th man counts at 40%
     pedigreeWeight: 0.6,
-    league: { mean: 103, sd: 5, k: 20, kLow: 12, cap: 0.99 } // anchored so real champions (96 Bulls, 16 Warriors, 13 Heat) project to roughly 55-65 wins
+    chemModel: 2,                       // 2 = role coverage graded against real NBA rosters (see chemistry())
+    league: { mean: 97, sd: 5, k: 22, kLow: 10, cap: 0.99 } // fitted to 13 real teams from the 72-win Bulls to the 11-win 92-93 Mavericks (avg error ~5 wins)
   };
   const ERAS = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   // Reference only: decade pace averages. Real per-season pace is applied in tools/build_players.py.
@@ -35,7 +36,7 @@
                stl: r[12] == null ? 1.0 * pf : r[12], blk: r[13] == null ? (big ? 1.2 : 0.35) * pf : r[13] },
         est, pace: pf, hof: !!r[14], as: r[15], rings: r[16], mvp: r[17], dpoy: r[18],
         roles: (r[19] || "").split("").filter(Boolean),
-        ws48: r[20], bpmEst: r[21] == null, fmvp: r[22], an1: r[23], an2: r[24], an3: r[25], ad1: r[26], ad2: r[27], g: r[28], dbpm: r[31] == null ? null : r[31], season: r[32] || null
+        ws48: r[20], bpmEst: r[21] == null, fmvp: r[22], an1: r[23], an2: r[24], an3: r[25], ad1: r[26], ad2: r[27], g: r[28], dbpm: r[31] == null ? null : r[31], mask: r[32] || 0, season: r[33] || null
       };
       p.bpm = r[21] == null ? Math.round(50 * (p.ws48 - 0.10) * 10) / 10 : r[21];
       p.raw = W.pts * p.adj.pts + W.reb * p.adj.reb + W.ast * p.adj.ast + W.stl * p.adj.stl + W.blk * p.adj.blk;
@@ -66,13 +67,45 @@
     const add = (v, label, keep) => { if (v || keep) notes.push({ v, label }); };
     const f = r => st.filter(p => has(p, r));
 
-    const pg = f("P");
-    add(pg.length ? 3 : -4, pg.length ? `Floor general: ${who(pg)}` : "No playmaker to run the offence");
+    // Role coverage is graded against real NBA rosters (1961-2026): almost every real team has a decent passer,
+    // a shot-blocker and a rebounder, so only lineups thinner than ~90-98% of real teams are penalised,
+    // and the bonus for having an elite one is modest (tested: these matter far less than talent).
+    // A sixth man covers part of what the starters lack.
     const sh = f("S"), rp = f("R"), sd = f("D"), rb = f("B");
-    if (sh.length >= 4 && !rp.length && !rb.length) add(-2.5, `All jump shots, nobody inside: ${who(sh)}`);
+    const best = (k, ps) => ps.reduce((m, p) => Math.max(m, k(p)), 0);
+    const nm = (k, ps) => ps.length ? ps.reduce((a, p) => (k(p) > k(a) ? p : a)).name.split(" ").slice(-1)[0] : "";
+    const passK = p => p.adj.ast, rimK = p => (p.est && has(p, "R") ? Math.max(p.adj.blk, 2.2) : p.adj.blk), rebK = p => p.adj.reb;
+    const grade = (key, val, sixVal, steps, labels, who_) => {
+      // steps: [elite, good, thin, none] thresholds (per 100 possessions); labels: [elite, good, thin, none]
+      const [e, gd, th, no] = steps;
+      let v = val >= e ? 2 : val >= gd ? 1 : val >= th ? 0 : val >= no ? -1 : -4, label = v > 0 ? labels[v === 2 ? 0 : 1] : v < 0 ? labels[v === -1 ? 2 : 3] : null;
+      if (v < 0 && six && sixVal > val) {
+        const cov = sixVal >= gd ? 0.75 : sixVal >= th ? 0.5 : sixVal >= no && v === -4 ? 0.25 : 0;
+        if (cov) { v = Math.round(v * (1 - cov) * 2) / 2; label += ` (${six.name.split(" ").slice(-1)[0]} helps off the bench)`; }
+      }
+      if (label) add(v, v > 0 ? `${label}: ${who_}` : label);
+      else if (labels[4]) add(0, `${labels[4]}: ${who_}`, true);
+    };
+    if (CONFIG.chemModel === 2) {
+      grade("pass", best(passK, st), six ? passK(six) : 0, [9, 6.5, 4, 3], ["Elite floor general", "Floor general", "Thin playmaking", "No one can run the offence", "Adequate playmaking"], nm(passK, st));
+      grade("rim", best(rimK, st), six ? rimK(six) : 0, [2.5, 1.6, 0.8, 0.5], ["Elite rim protection", "Rim protection", "Soft at the rim", "Nobody protects the rim", "Adequate rim protection"], nm(rimK, st));
+    } else {
+      const pg = f("P");
+      add(pg.length ? 3 : -4, pg.length ? `Floor general: ${who(pg)}` : "No playmaker to run the offence");
+    }
+    if (sh.length >= 4 && !rp.length && !rb.length) {
+      const big6 = CONFIG.chemModel === 2 && six && (has(six, "R") || has(six, "B"));
+      add(big6 ? -1 : -2.5, `All jump shots, nobody inside: ${who(sh)}` + (big6 ? ` (${six.name.split(" ").slice(-1)[0]} helps off the bench)` : ""));
+    }
+    else if (CONFIG.chemModel === 2) {
+      let v = sh.length >= 3 ? 2 : sh.length === 2 ? 1 : sh.length === 1 ? 0 : -2;
+      let label = sh.length >= 2 ? `Spacing: ${who(sh)}` : sh.length === 1 ? null : "No shooters, the paint is clogged";
+      if (v < 0 && six && has(six, "S")) { v = -1; label += ` (${six.name.split(" ").slice(-1)[0]} helps off the bench)`; }
+      if (label) add(v, label);
+    }
     else add(sh.length >= 3 ? 3 : sh.length === 2 ? 2 : sh.length === 1 ? -1 : -4,
       sh.length >= 2 ? `Spacing: ${who(sh)}` : sh.length === 1 ? `Thin spacing: only ${who(sh)} can shoot` : "No shooters, the paint is clogged");
-    add(rp.length ? 3 : -4, rp.length ? `Rim protection: ${who(rp)}` : "Nobody protects the rim");
+    if (CONFIG.chemModel !== 2) add(rp.length ? 3 : -4, rp.length ? `Rim protection: ${who(rp)}` : "Nobody protects the rim");
     // Perimeter defence is graded: lockdown stoppers earn a bonus; otherwise the guards' and wings' defensive
     // box plus/minus decides whether the D is fine, leaky or a real problem (eras without the stat count as average).
     const per = st.filter(p => p.pos.some(x => x === "PG" || x === "SG" || x === "SF"));
@@ -83,8 +116,13 @@
     else if (avgD >= -0.75) { perimOK = true; add(0, `Solid perimeter defence, no lockdown stopper (avg DBPM ${avgD >= 0 ? "+" : ""}${avgD.toFixed(1)})`, true); }
     else if (avgD >= -1.75) add(-1, `Leaky perimeter defence (avg DBPM ${avgD.toFixed(1)})`);
     else add(-3, `Nobody can guard the perimeter (avg DBPM ${avgD.toFixed(1)})`);
-    if (!rp.length && !perimOK) add(-2, "Can't get stops inside or outside");
-    add(rb.length ? 1.5 : -1.5, rb.length ? `Owns the glass: ${who(rb)}` : "Loses the rebounding battle");
+    const rimOK = CONFIG.chemModel === 2 ? best(rimK, all) >= 0.8 : rp.length > 0;
+    if (!rimOK && !perimOK) add(-2, "Can't get stops inside or outside");
+    if (CONFIG.chemModel === 2) {
+      const rv = best(rebK, st), sv = six ? rebK(six) : 0;
+      if (rv >= 13) add(1.5, `Owns the glass: ${nm(rebK, st)}`);
+      else if (rv < 6.5) { const helped = sv >= 9; add(helped ? -0.5 : rv < 5.5 ? -2.5 : -1, "Loses the rebounding battle" + (helped ? ` (${six.name.split(" ").slice(-1)[0]} helps off the bench)` : "")); }
+    } else add(rb.length ? 1.5 : -1.5, rb.length ? `Owns the glass: ${who(rb)}` : "Loses the rebounding battle");
     // Stars coexist when they can play off the ball; the clash comes from ball-dominant scorers who can't shoot
     const glue = all.filter(p => has(p, "G"));
     const alphas = st.filter(p => has(p, "A")), stoppers = alphas.filter(p => !has(p, "S") && !has(p, "R"));   // post bigs aren't perimeter ball-stoppers
@@ -97,10 +135,10 @@
     if (ld.length) add(ld.length > 1 ? 2.5 : 1.5, `Leadership: ${who(ld)}`);
     const cl = all.filter(p => has(p, "C"));
     if (cl.length) add(1.5, `Closer: ${who(cl.slice(0, 2))}`);
-    // Real teammates: same franchise and decade
+    // Real teammates: same franchise, same decade, and at least one season actually together
     const pairs = [];
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++)
-      if (all[i].team === all[j].team && all[i].era === all[j].era) pairs.push([all[i], all[j]]);
+      if (all[i].team === all[j].team && all[i].era === all[j].era && (!all[i].mask || !all[j].mask || (all[i].mask & all[j].mask))) pairs.push([all[i], all[j]]);
     if (pairs.length) add(Math.min(6, 2 * pairs.length),
       `Real teammates: ${pairs.slice(0, 3).map(p => who(p).replace(", ", " & ")).join("; ")}`);
     const rings = all.reduce((s, p) => s + p.rings, 0);

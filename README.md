@@ -5,7 +5,7 @@ Draft an all-time basketball team one spin at a time. Unlike a pure-stats draft 
 - **Stats**: points, rebounds, assists, steals and blocks, pace-adjusted to a 100-possession game so fast 1960s stat lines don't dominate, with diminishing returns on huge stat lines (blocks and steals are weighted heavily, like the 82-0 game).
 - **Impact**: Win Shares per 48 minutes and Box Plus/Minus for each player's stint (era-neutral advanced stats).
 - **Pedigree**: Hall of Fame, All-Star, All-NBA (all three teams) and All-Defense selections, MVPs, Finals MVPs, DPOYs and rings. Rings are weighted by the player's stature, so role players with rings don't outrank ringless stars.
-- **Chemistry**: a playmaker, shooters, a rim protector, a stopper and a rebounder; glue guys, leaders and closers help; three or more alpha scorers clash; real teammates (same franchise and decade) get a bonus.
+- **Chemistry**: fit, not star count, checked against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters (only lineups thinner than almost any real team are penalised); spacing, perimeter defence (defensive BPM), a sixth man who covers what the starters lack; glue guys, leaders and closers derived from data (on/off, All-Stars on winning teams, Finals MVP / Clutch Player of the Year); real teammates only if they actually shared a season.
 
 Each round you **spin** for a franchise and a decade, with **3 team respins and 3 era respins for the whole draft**. Tap a player, then tap his spot on the court; tap a player already on the court to move him or swap him with a teammate. Positions come from data: the positions a player was listed at, real time-at-position from play-by-play (1996-97 on), and his career position label (G, F, C, G-F, F-C) for older eras. Every player covers at least two spots. Draft PG, SG, SF, PF, C and a sixth man, then play an 82-game season and the playoffs.
 
@@ -25,7 +25,7 @@ It opens full screen with its own icon and keeps working offline after the first
 - `players.js`: generated, don't edit by hand. It holds every player with 2,000+ minutes for a franchise in a decade from 1960-61 to 2025-26 (about 4,500 entries).
 - `tools/build_players.py`: rebuilds `players.js` from the Kaggle dataset [NBA Stats (1947-present)](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats) (scraped from Basketball-Reference). Download it, unzip, then run
   `python3 tools/build_players.py path/to/unzipped_folder players.js` (needs `pandas`). Each June, add the new champion and Finals MVP to the `CHAMPS` and `FINALS` lists at the top of the script, and move `LAST` forward a season.
-- `tools/hand_tags.json`: glue guy, clutch and leader tags that can't be read from the numbers. Add names here, then rebuild.
+- `tools/hand_tags.json`: extra glue guy, clutch and leader tags on top of the ones derived from data. Add names here, then rebuild.
 - `engine.js`: `CONFIG` at the top holds the respin counts, sixth-man weight, pedigree weight, diminishing returns and how strong the league is. Raise `league.mean` to make winning harder.
 - After changing files, bump `VERSION` in `sw.js` so installed copies pick up the update.
 
