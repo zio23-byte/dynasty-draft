@@ -9,7 +9,7 @@
     impactWeight: 0.6,                  // weight of advanced impact (BPM + WS/48)
     benchWeight: 0.4,                   // 6th man counts at 40%
     pedigreeWeight: 0.6,
-    league: { mean: 125, sd: 5, k: 12, kLow: 18, cap: 0.99 } // opponents; kLow softens losses for weaker teams
+    league: { mean: 103, sd: 5, k: 20, kLow: 12, cap: 0.99 } // anchored so real champions (96 Bulls, 16 Warriors, 13 Heat) project to roughly 55-65 wins
   };
   const ERAS = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   // Reference only: decade pace averages. Real per-season pace is applied in tools/build_players.py.
