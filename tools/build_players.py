@@ -67,6 +67,8 @@ pace = ts[ts.team == "League Average"].set_index(["season", "lg"])["pace"].to_di
 key = ["season", "lg", "player_id", "team"]
 df = tot.merge(adv[key + ["ws", "bpm", "dbpm", "usg_percent", "ast_percent", "trb_percent", "blk_percent", "stl_percent"]],
                on=key, how="left")
+pbp = rd("Player Play By Play")[key + ["pg_percent", "sg_percent", "sf_percent", "pf_percent", "c_percent"]]
+df = df.merge(pbp, on=key, how="left")
 df = df[df.season.between(FIRST, LAST)]
 df = df[(df.lg == "NBA") | ((df.lg == "ABA") & df.team.isin(ABA_KEEP))]
 df = df[df.team.isin(FR.keys())].copy()
@@ -136,7 +138,22 @@ def make_row(pid, fr, era, g):
     posm = g.groupby("pos").mp.sum().sort_values(ascending=False)
     order = ["PG", "SG", "SF", "PF", "C"]
     pos = [p for p in posm.index if posm[p] >= 0.2 * MP and p in order] or [posm.index[0]]
-    pos = sorted(set(pos), key=order.index)
+    pos = set(pos)
+    # Time actually spent at each position (play-by-play data, 1997-98 on): 10%+ of minutes counts
+    pb = g[g.pg_percent.notna()]
+    if pb.mp.sum() >= 0.3 * MP:
+        for col, pz in zip(["pg_percent", "sg_percent", "sf_percent", "pf_percent", "c_percent"], order):
+            if (pb[col] * pb.mp).sum() / pb.mp.sum() >= 10: pos.add(pz)
+    pos = sorted(pos, key=order.index)
+    # Big playmakers (Magic, LeBron, Giannis types) cover one more position
+    lo, hi = order.index(pos[0]), order.index(pos[-1])
+    if out["aast"] >= 6 and out["atrb"] >= 7:   # point guards with size stretch the other way (Magic, Kidd)
+        if lo > 0: lo -= 1
+        else: hi = min(4, hi + 1)
+    pos = order[lo:hi + 1]                       # positions are a continuous range (PG/SF -> PG/SG/SF)
+    prim = order.index(posm.index[0]) if posm.index[0] in order else lo
+    while len(pos) > 4:                          # drop whichever end is farthest from his main position
+        pos = pos[1:] if prim - order.index(pos[0]) > order.index(pos[-1]) - prim else pos[:-1]
     if len(pos) == 1:                            # give every player a realistic secondary position
         p0 = pos[0]
         if p0 == "PG": extra = "SG"
@@ -151,13 +168,17 @@ def make_row(pid, fr, era, g):
     r = set()
     if (usg or 0) >= 28 or out["apts"] >= 23: r.add("A")
     if (astp or 0) >= 28 or out["aast"] >= 7: r.add("P")
-    if era >= 1980:
-        if (x3pa >= 3 and x3p >= .36) or (x3pa >= 1.5 and x3p >= .40): r.add("S")
-    elif ftp >= .84 and out["pts"] >= 15: r.add("S")
+    # Shooters, judged against their era: the three-point line arrived in 1979-80 and volume grew slowly
+    if era >= 2000:
+        if (x3pa >= 5 and x3p >= .345) or (x3pa >= 3 and x3p >= .36) or (x3pa >= 1.5 and x3p >= .40): r.add("S")
+    elif era >= 1980:
+        if (x3pa >= 1 and x3p >= .35) or (x3pa >= 2.5 and x3p >= .33): r.add("S")
+    if "S" not in r and ftp >= .85 and out["pts"] >= 15: r.add("S")   # pure shooters of any era (mid-range)
     if out["blk"] is not None:
         if (blkp or 0) >= 3.5 or out["ablk"] >= 1.8: r.add("R")
     elif "C" in pos and out["atrb"] >= 12: r.add("R")
-    if pos != ["C"] and (AD1.get(K, 0) + AD2.get(K, 0) >= 1 or (dbpm or 0) >= 1.5 or (stlp or 0) >= 2.5): r.add("D")
+    wing = any(p in ("PG", "SG", "SF") for p in pos)            # perimeter stoppers must guard the perimeter
+    if wing and (AD1.get(K, 0) + AD2.get(K, 0) >= 1 or (dbpm or 0) >= 1.5 or (stlp or 0) >= 2.5): r.add("D")
     if (trbp or 0) >= 16 or out["atrb"] >= 11: r.add("B")
     if usg is not None and usg <= 19 and ws48 >= .12 and MP / G >= 24: r.add("G")
     if FMVP.get(K): r.add("C")

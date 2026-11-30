@@ -9,7 +9,7 @@
     impactWeight: 0.6,                  // weight of advanced impact (BPM + WS/48)
     benchWeight: 0.4,                   // 6th man counts at 40%
     pedigreeWeight: 0.6,
-    league: { mean: 121, sd: 5, k: 11, kLow: 18, cap: 0.99 } // opponents; kLow softens losses for weaker teams
+    league: { mean: 125, sd: 5, k: 12, kLow: 18, cap: 0.99 } // opponents; kLow softens losses for weaker teams
   };
   const ERAS = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   // Reference only: decade pace averages. Real per-season pace is applied in tools/build_players.py.
@@ -68,22 +68,21 @@
 
     const pg = f("P");
     add(pg.length ? 3 : -4, pg.length ? `Floor general: ${who(pg)}` : "No playmaker to run the offence");
-    const sh = f("S");
-    add(sh.length >= 3 ? 3 : sh.length === 2 ? 2 : sh.length === 1 ? 0 : -4,
-        sh.length >= 2 ? `Spacing: ${who(sh)}` : sh.length === 0 ? "No shooters, the paint is clogged" : "");
-    const rp = f("R");
+    const sh = f("S"), rp = f("R"), sd = f("D"), rb = f("B");
+    if (sh.length >= 4 && !rp.length && !rb.length) add(-2.5, `All jump shots, nobody inside: ${who(sh)}`);
+    else add(sh.length >= 3 ? 3 : sh.length === 2 ? 2 : sh.length === 1 ? -1 : -4,
+      sh.length >= 2 ? `Spacing: ${who(sh)}` : sh.length === 1 ? `Thin spacing: only ${who(sh)} can shoot` : "No shooters, the paint is clogged");
     add(rp.length ? 3 : -4, rp.length ? `Rim protection: ${who(rp)}` : "Nobody protects the rim");
-    const sd = f("D");
-    add(sd.length ? 2 : -1, sd.length ? `Perimeter stopper: ${who(sd)}` : "No perimeter defender");
-    const rb = f("B");
+    add(sd.length >= 2 ? 3 : sd.length ? 2 : -3, sd.length ? `Perimeter defence: ${who(sd)}` : "Nobody can guard the perimeter");
+    if (!rp.length && !sd.length) add(-2, "Can't get stops inside or outside");
     add(rb.length ? 1.5 : -1.5, rb.length ? `Owns the glass: ${who(rb)}` : "Loses the rebounding battle");
+    // Stars coexist when they can play off the ball; the clash comes from ball-dominant scorers who can't shoot
     const glue = all.filter(p => has(p, "G"));
-    const alphas = st.filter(p => has(p, "A")).length;
-    if (alphas >= 3) {
-      const pen = 2.5 * (alphas - 2);
-      const offset = Math.min(pen, 1.5 * glue.length);
-      add(-(pen - offset), `Too many alphas (${alphas})${offset ? ", glue guys soften it" : ""}`);
-    }
+    const alphas = st.filter(p => has(p, "A")), stoppers = alphas.filter(p => !has(p, "S") && !has(p, "R"));   // post bigs aren't perimeter ball-stoppers
+    let pen = 0; const why = [];
+    if (alphas.length >= 4) { pen += alphas.length - 3; why.push(`${alphas.length} alphas sharing one ball`); }
+    if (stoppers.length >= 3) { pen += 2 * (stoppers.length - 2); why.push(`ball-dominant non-shooters: ${who(stoppers)}`); }
+    if (pen) { const off = Math.min(pen, glue.length); add(-(pen - off), `Fit: ${why.join("; ")}${off ? " (glue guys help)" : ""}`); }
     if (glue.length) add(Math.min(4.5, 1.5 * glue.length), `Glue guys: ${who(glue)}`);
     const ld = all.filter(p => has(p, "L"));
     if (ld.length) add(ld.length > 1 ? 2.5 : 1.5, `Leadership: ${who(ld)}`);
