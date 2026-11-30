@@ -1,0 +1,32 @@
+# Dynasty Draft
+
+Draft an all-time basketball team one spin at a time. Unlike a pure-stats draft game, your season is decided by three things:
+
+- **Stats**: points, rebounds, assists, steals and blocks, pace-adjusted to a 100-possession game so fast 1960s stat lines don't dominate, with diminishing returns on huge stat lines (blocks and steals are weighted heavily, like the 82-0 game).
+- **Impact**: Win Shares per 48 minutes and Box Plus/Minus for each player's stint (era-neutral advanced stats).
+- **Pedigree**: Hall of Fame, All-Star, All-NBA (all three teams) and All-Defense selections, MVPs, Finals MVPs, DPOYs and rings. Rings are weighted by the player's stature, so role players with rings don't outrank ringless stars.
+- **Chemistry**: a playmaker, shooters, a rim protector, a stopper and a rebounder; glue guys, leaders and closers help; three or more alpha scorers clash; real teammates (same franchise and decade) get a bonus.
+
+Each round you **spin** for a franchise and a decade, with **3 free team respins and 3 free era respins**. Tap a player, then tap his spot on the court. Draft PG, SG, SF, PF, C and a sixth man, then play an 82-game season and the playoffs.
+
+**Power-ups** (each once per game): **Double pick** (two players from one spin), **Trade** (send a player on the court away to reopen his spot) and **Prime** (upgrade a player to his best single season, with the accolades of that decade with that team). Use **Details on/off** in the header to switch between just PPG/RPG/APG/SPG/BPG and the full view with value, WS/48, BPM, accolades and roles.
+
+## Play it on your phone like an app
+
+1. Create a new public repository on GitHub (for example `dynasty-draft`) and upload every file in this folder, keeping the `icons` folder.
+2. In the repository go to **Settings → Pages**, set **Source** to *Deploy from a branch*, choose `main` and `/ (root)`, and save.
+3. After a minute your game is live at `https://<your-username>.github.io/dynasty-draft/`.
+4. **iPhone**: open that link in Safari → Share → **Add to Home Screen**. **Android**: open it in Chrome → menu → **Install app** (or Add to Home screen).
+
+It opens full screen with its own icon and keeps working offline after the first visit.
+
+## Customise
+
+- `players.js`: generated, don't edit by hand. It holds every player with 2,000+ minutes for a franchise in a decade from 1960-61 to 2025-26 (about 4,500 entries).
+- `tools/build_players.py`: rebuilds `players.js` from the Kaggle dataset [NBA Stats (1947-present)](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats) (scraped from Basketball-Reference). Download it, unzip, then run
+  `python3 tools/build_players.py path/to/unzipped_folder players.js` (needs `pandas`). Each June, add the new champion and Finals MVP to the `CHAMPS` and `FINALS` lists at the top of the script, and move `LAST` forward a season.
+- `tools/hand_tags.json`: glue guy, clutch and leader tags that can't be read from the numbers. Add names here, then rebuild.
+- `engine.js`: `CONFIG` at the top holds the respin counts, sixth-man weight, pedigree weight, diminishing returns and how strong the league is. Raise `league.mean` to make winning harder.
+- After changing files, bump `VERSION` in `sw.js` so installed copies pick up the update.
+
+Roles (alpha scorer, playmaker, shooter, rim protector, stopper, rebounder) are worked out from each stint's usage, assist, rebound, block and steal rates and three-point shooting. This is an unofficial fan project, not affiliated with the NBA or the 82-0 game.
