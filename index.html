@@ -19,10 +19,10 @@
 <style>
 /* VOICE  a game: arena at night, loud but tidy
    IDEA   draft night on a half court: two scoreboard reels pick the franchise and decade, jerseys wait on the floor
-   PICTURE the half court with five jerseys and a bench seat that fill as you draft
+   PICTURE the half court with five jerseys and a sixth-man jersey that fill as you draft
    COLOUR  arena black, basketball orange (team reel, picks), royal purple (era reel), chalk ink, gold for prime and HOF
    TYPE    Anton for reels and records, Barlow Condensed for names and stat lines, Barlow for text
-   LAYOUT  laptop: reels + court left, player sheet right; phone: reels, court, sheet below, power-up dock fixed at the bottom */
+   LAYOUT  laptop: reels + court left, player sheet right; phone: reels, court and SPIN; after a spin the sheet (with power-ups at its foot) covers the court */
 :root{color-scheme:dark;--bg:#0b0f15;--panel:#141b25;--panel2:#1c2531;--line:#2a3442;--ink:#f3eee6;--mute:#9aa4b2;--orange:#ff7a1a;--orange2:#ff9a4d;--purple:#8b3dff;--purple2:#a86bff;--win:#25c48a;--loss:#ff4d5e;--gold:#f2c14e;--blue:#4f8fff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -30,7 +30,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--orange2);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .bar{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
 .logo{display:flex;align-items:center;gap:8px;font:22px/1 Anton,Impact,sans-serif}
@@ -82,10 +82,9 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .jer.tr svg{filter:drop-shadow(0 0 10px var(--loss))}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.jer.ok svg{animation:none}}
-.bench{display:flex;align-items:center;gap:12px;margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 14px}
-.bench .jer{position:static;transform:none;width:auto;flex-direction:row;gap:10px}
-.bench .jer svg{width:34px}
-.bench p{margin:0;color:var(--mute);font-size:14px}
+.jer.six svg{width:30px;opacity:.9}.jer.six .lb{font-size:13px;color:var(--mute)}
+.jer.mv svg{filter:drop-shadow(0 0 10px var(--blue));transform:scale(1.1)}
+.jer.mv .nm{color:#9cc0ff}
 .spinbig{display:block;width:80%;margin:14px auto 0;min-height:74px;border:0;border-radius:12px;background:linear-gradient(90deg,#ff6a00,#ff9a4d 50%,#ff6a00);color:#fff;font:italic 36px/1 Anton,Impact,sans-serif;letter-spacing:.02em;box-shadow:0 5px 0 #a84300;text-shadow:0 2px 0 #a84300}
 .spinbig:disabled{opacity:.5}
 /* sheet */
@@ -118,7 +117,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .mini span{font:600 14px/1 "Barlow Condensed",sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 10px;white-space:nowrap}
 .mini span b{color:var(--orange2)}
 .mini button{min-height:36px;border-radius:999px;border:1px solid var(--line);background:none;padding:0 12px;font-weight:600}
-@media(max-width:900px){.sheetup .court,.sheetup .bench,.sheetup .pnote{display:none}.placing .sheet{display:none}}
+@media(max-width:900px){.sheetup .court,.sheetup .pnote{display:none}.placing .sheet{display:none}.prespin .sheet{display:none}}
 .row.prime{grid-template-columns:minmax(0,1fr) auto auto;border-color:var(--gold);padding-right:0;overflow:hidden}
 .row.prime .st{color:#ffc46b}
 .crown{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 10px;background:linear-gradient(#ffc94d,#ff8a1a);color:#2a1200;font:800 14px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
@@ -140,17 +139,22 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .banner.prime{border-color:var(--gold)}.banner.trade{border-color:var(--loss)}.banner.double{border-color:var(--purple2)}
 .banner span{flex:1}
 .banner button{min-height:40px;border-radius:9px;border:1px solid var(--line);background:#0e141d;padding:0 12px;font-weight:700}
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(#0b0f1500,#0b0f15 30%);padding:18px 0 calc(10px + env(safe-area-inset-bottom))}
-.dock .in{max-width:520px;margin:0 auto;display:flex;justify-content:center;align-items:flex-end;gap:18px;position:relative}
+.pbar{position:sticky;bottom:0;z-index:5;margin:12px -14px -14px;padding:14px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #2f4f8f;border-radius:0 0 18px 18px;background:linear-gradient(#141b25,#0e141d);box-shadow:0 -8px 16px #0b0f15}
+.pbar .in{display:flex;justify-content:center;align-items:flex-end;gap:22px;position:relative}
 .pu{position:relative;background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 13px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
 .pu svg{width:50px;height:55px;transition:transform .15s}
 .pu .ct{position:absolute;top:-6px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:var(--orange);color:#fff;font:800 14px/22px "Barlow Condensed",sans-serif;text-align:center}
 .pu:disabled{opacity:.35;cursor:not-allowed}
 .pu.on svg{transform:scale(1.12);filter:drop-shadow(0 0 12px var(--orange))}
 .pu.used .ct{background:#3a4352}
-.info{position:absolute;left:10px;bottom:18px;width:36px;height:36px;border-radius:50%;border:2px solid #6d7787;background:none;color:#9aa4b2;font:700 20px/1 Georgia,serif}
+.info{position:absolute;left:0;bottom:14px;width:36px;height:36px;border-radius:50%;border:2px solid #6d7787;background:none;color:#9aa4b2;font:700 20px/1 Georgia,serif}
 .modal{position:fixed;inset:0;z-index:50;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px}
-.modal .box{max-width:480px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.modal .box{width:100%;max-width:480px;max-height:85vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.set{display:grid;gap:10px;margin:12px 0}
+.set button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0e141d;font-weight:600}
+.set button b{color:var(--orange2)}
+.set .snd svg{width:22px;height:22px}
+.modal details{margin-top:12px}
 .modal h3{font:26px/1.1 Anton,Impact,sans-serif;margin:0 0 10px}
 .modal p{color:var(--mute);margin:8px 0}
 .modal p b{color:var(--ink)}
@@ -199,13 +203,9 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 <header><div class="bar">
   <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ff7a1a"/><path d="M2 16h28M16 2v28M6 6c5 4 5 16 0 20M26 6c-5 4-5 16 0 20" stroke="#1a0d04" stroke-width="1.6" fill="none"/></svg><span>Dynasty Draft</span></div>
   <div class="sp"></div>
-  <span class="pill" id="best"></span>
-  <button class="ghost snd" id="sound" type="button" aria-pressed="true" aria-label="Sound on"></button>
-  <button class="ghost" id="details" type="button" aria-pressed="true">Details on</button>
-  <button class="ghost" id="restart" type="button">New draft</button>
+  <button class="ghost snd" id="settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
 <main class="wrap" id="app"></main>
-<div id="dock"></div>
 <div id="modal"></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="players.js"></script>
@@ -225,7 +225,7 @@ const PRIME = new Map();                      // player id -> his best single se
 DD.build(window.PRIMES || []).forEach(p => { p.id = P.length; p.isPrime = true; P.push(p); PRIME.set(p.pid, p); });
 const seasonLabel = s => `${s - 1}-${String(s).slice(2)}`;
 const where = p => `${p.team} · ${p.isPrime ? seasonLabel(p.season) : era(p.era)}`;
-const SPOTS = { C: [31, 37], PF: [69, 37], SF: [15, 63], SG: [85, 63], PG: [50, 79] };
+const SPOTS = { C: [31, 37], PF: [69, 37], SF: [15, 63], SG: [85, 63], PG: [50, 79], "6TH": [11, 86] };
 const STATS = [["pts","PPG"],["reb","RPG"],["ast","APG"],["stl","SPG"],["blk","BPG"]];
 const ICON = {
   jersey: (fill, edge) => `<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M30 6h12c2 9 14 9 16 0h12l2 10c-6 4-6 12-1 16l1 70H26l1-70c5-4 5-12-1-16z" fill="${fill}" stroke="${edge}" stroke-width="3"/><path d="M42 6c2 9 14 9 16 0" fill="none" stroke="${edge}" stroke-width="3"/></svg>`,
@@ -324,12 +324,12 @@ const buzz = (ms, taps = 1) => {
 const ICON_SND = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${on ? `<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>` : `<path d="M17 9l5 6M22 9l-5 6"/>`}</svg>`;
 
 function fresh() { return { v: P.length, phase: "draft", ids: {}, cur: null, re: { ...C.respins }, quota: 1, mode: null, sel: null, selPrime: false,
-  pu: { double: 0, trade: 0, prime: 0 }, q: "", filt: "ALL", sort: null, result: null }; }
+  pu: { double: 0, trade: 0, prime: 0 }, move: null, q: "", filt: "ALL", sort: null, result: null }; }
 function lineup() { const L = {}; for (const s of C.slots) if (S.ids[s] != null) L[s] = P[S.ids[s]]; return L; }
 function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2000); }
-function bestPill() { const b = load("dd-best"); document.getElementById("best").innerHTML = b ? `Best <b>${b.w}-${82 - b.w}</b>` : ""; }
+
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- pool shown in the sheet ---------- */
@@ -387,14 +387,15 @@ function renderList() {
 function courtHTML() {
   const L = lineup();
   const sp = S.sel != null ? P[S.sel] : null;
-  const jer = (s, inBench) => {
+  const mv = S.move ? L[S.move] : null;
+  const jer = s => {
     const p = L[s];
-    const ok = sp && !p && DD.fits(sp, s);
+    const ok = (sp && !p && DD.fits(sp, s)) || (mv && s !== S.move && DD.fits(mv, s) && (!p || DD.fits(p, S.move)));
     const tr = S.mode === "trade" && p;
     const fill = p ? "#ff7a1a" : ok ? "#5b6676" : "#4a5361", edge = p ? "#ffc08a" : "#8c96a4";
     const label = s === "6TH" ? "6th" : s;
-    const style = inBench ? "" : `style="left:${SPOTS[s][0]}%;top:${SPOTS[s][1]}%"`;
-    return `<button class="jer${ok ? " ok" : ""}${tr ? " tr" : ""}" type="button" data-slot="${s}" ${style} aria-label="${label}${p ? ": " + esc(p.name) : ", empty"}">
+    const style = `style="left:${SPOTS[s][0]}%;top:${SPOTS[s][1]}%"`;
+    return `<button class="jer${ok ? " ok" : ""}${tr ? " tr" : ""}${s === "6TH" ? " six" : ""}${S.move === s ? " mv" : ""}" type="button" data-slot="${s}" ${style} aria-label="${label}${p ? ": " + esc(p.name) : ", empty"}">
       ${ICON.jersey(fill, edge)}${p ? `<span class="nm">${esc(last(p.name))}</span><span class="tm">${esc(where(p))}</span>` : `<span class="lb">${label}</span>`}</button>`;
   };
   return `<div class="court">
@@ -409,9 +410,8 @@ function courtHTML() {
       </g>
       <rect x="168" y="6" width="64" height="30" fill="#0b0f15" stroke="#c7d0dc" stroke-width="2.5"/><circle cx="200" cy="44" r="9" fill="none" stroke="#ff5a2a" stroke-width="3"/>
     </svg>
-    ${["C", "PF", "SF", "SG", "PG"].map(s => jer(s)).join("")}
-  </div>
-  <div class="bench">${jer("6TH", true)}<p>Bench: your sixth man can play any position and counts at 40%.</p></div>`;
+    ${["C", "PF", "SF", "SG", "PG", "6TH"].map(s => jer(s)).join("")}
+  </div>`;
 }
 
 /* ---------- screens ---------- */
@@ -419,6 +419,7 @@ function bannerHTML() {
   const sp = S.sel != null ? P[S.sel] : null;
   if (S.mode === "trade") return `<div class="banner trade"><span>Trade: tap a player on the court to send him away.</span><button data-act="cancel" type="button">Cancel</button></div>`;
   if (S.mode === "prime" && !sp) return `<div class="banner prime"><span>Prime: choose a player to upgrade to his best season.</span><button data-act="cancel" type="button">Cancel</button></div>`;
+  if (S.move) return `<div class="banner"><span>Moving ${esc(lineup()[S.move].name)}: tap a glowing spot to move him or swap.</span><button data-act="unsel" type="button">Cancel</button></div>`;
   if (sp) return `<div class="banner"><span>Tap a glowing spot on the court for ${esc(sp.name)}${S.selPrime ? " (primed)" : ""}.</span><button data-act="unsel" type="button">Cancel</button></div>`;
   if (S.mode === "double") return `<div class="banner double"><span>Double pick: ${2 - S.quota}/2 players this round.</span>${S.quota === 2 ? `<button data-act="cancel" type="button">Cancel</button>` : ""}</div>`;
   return "";
@@ -431,10 +432,10 @@ function renderDraft() {
   const R = DD.rate(L);
   const sorts = [["pts","PPG"],["reb","RPG"],["ast","APG"],["stl","SPG"],["blk","BPG"]].concat(view === "detailed" ? [["ovr","Value"]] : []);
   const sortKey = S.sort || (view === "detailed" ? "ovr" : "pts");
-  const placing = S.sel != null || S.mode === "trade";
+  const placing = S.sel != null || S.mode === "trade" || S.move != null;
   const sheetup = cur && !placing && !S.showCourt;
   app.innerHTML = `
-  <div class="grid${placing ? " placing" : ""}${sheetup ? " sheetup" : ""}">
+  <div class="grid${placing ? " placing" : ""}${sheetup ? " sheetup" : ""}${cur ? "" : " prespin"}">
     <section class="left">
       <div class="round">ROUND ${Math.min(filled + 1, C.slots.length)} / ${C.slots.length}</div>
       <div class="prog">${C.slots.map((_, i) => `<i class="${i < filled + 1 ? "on" : ""}"></i>`).join("")}</div>
@@ -460,11 +461,11 @@ function renderDraft() {
         <select id="sort" aria-label="Sort by">${sorts.map(([k, l]) => `<option value="${k}" ${sortKey === k ? "selected" : ""}>${l}</option>`).join("")}</select>
       </div>
       <div class="list" id="list"></div>
-      <p class="note">${view === "detailed" ? "~ marks steals, blocks or BPM estimated for seasons before the league tracked them. " : ""}Tap a player, then tap his spot on the court.</p>`
-      : `<div class="empty">Spin to reveal a franchise and a decade. You get ${C.respins.team} free team and ${C.respins.era} free era respins every round.</div>`}
+      <p class="note">${view === "detailed" ? "~ marks steals, blocks or BPM estimated for seasons before the league tracked them. " : ""}Tap a player, then tap his spot on the court. Tap a player on the court to move or swap him.</p>
+      ${powerBarHTML()}`
+      : `<div class="empty">Spin to reveal a franchise and a decade. You get ${C.respins.team} team and ${C.respins.era} era respins for the whole draft.</div>`}
     </section>
-  </div>
-  ${howHTML()}`;
+  </div>`;
   renderList();
 }
 function howHTML() {
@@ -476,15 +477,14 @@ function howHTML() {
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
   <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
 }
-function dockHTML() {
-  if (S.phase !== "draft") return "";
+function powerBarHTML() {
   const L = lineup(), filled = Object.keys(L).length;
   const can = {
     double: !S.pu.double && S.cur && DD.open(L).length >= 2 && S.quota === 1 && !S.mode,
     trade: !S.pu.trade && filled > 0 && !S.mode && S.sel == null,
     prime: !S.pu.prime && S.cur && !S.mode && S.sel == null
   };
-  return `<div class="dock"><div class="in"><button class="info" data-act="info" type="button" aria-label="About power-ups">i</button>
+  return `<div class="pbar"><div class="in"><button class="info" data-act="info" type="button" aria-label="About power-ups">i</button>
     ${Object.entries(PU).map(([k, u]) => `<button class="pu${S.mode === k ? " on" : ""}${S.pu[k] ? " used" : ""}" type="button" data-pu="${k}" ${can[k] || S.mode === k ? "" : "disabled"} aria-label="${u.name}${S.pu[k] ? ", used" : ""}">
       ${u.icon}<span class="ct">${S.pu[k] ? 0 : 1}</span>${u.name}</button>`).join("")}</div></div>`;
 }
@@ -514,11 +514,8 @@ function renderResult() {
 }
 function render() {
   S.phase === "result" ? renderResult() : renderDraft();
-  document.getElementById("dock").innerHTML = dockHTML();
   placeStrips();
-  const sb = document.getElementById("sound"); sb.innerHTML = ICON_SND(SFX.on); sb.setAttribute("aria-pressed", SFX.on); sb.setAttribute("aria-label", SFX.on ? "Sound on" : "Sound off");
-  const d = document.getElementById("details"); d.setAttribute("aria-pressed", view === "detailed"); d.textContent = view === "detailed" ? "Details on" : "Details off";
-  bestPill();
+  if (document.getElementById("setbox")) showSettings();
 }
 
 /* ---------- actions ---------- */
@@ -577,7 +574,7 @@ function animateReels(which, target, done) {
 function doSpin() {
   if (spinning || S.cur) return;
   const next = DD.spin(P, lineup(), r);
-  animateReels("both", next, () => { S.cur = next; S.re = { ...C.respins }; S.q = ""; S.showCourt = false; render(); });
+  animateReels("both", next, () => { S.cur = next; S.q = ""; S.showCourt = false; render(); });
 }
 function place(slot) {
   const p = P[S.sel];
@@ -601,11 +598,25 @@ function shareText() {
   const po = s.playoffs ? (s.playoffs.champion ? "Won the title" : `Lost in the ${s.playoffs.rounds[s.playoffs.rounds.length - 1].name}`) : "Missed the playoffs";
   return `Dynasty Draft: ${s.wins}-${s.losses} (${g.g} ${g.label}). ${po}.\n` + C.slots.map(k => `${k === "6TH" ? "6th" : k}: ${L[k].name} (${where(L[k])})`).join("\n");
 }
+function showSettings() {
+  const b = load("dd-best");
+  document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" id="setbox" role="dialog" aria-modal="true" aria-labelledby="st">
+    <h3 id="st">Settings</h3>
+    <div class="set">
+      <button type="button" id="sound" aria-pressed="${SFX.on}"><span>Sound</span><b class="snd">${ICON_SND(SFX.on)}&nbsp;${SFX.on ? "On" : "Off"}</b></button>
+      <button type="button" id="details" aria-pressed="${view === "detailed"}"><span>Show advanced stats and roles</span><b>${view === "detailed" ? "On" : "Off"}</b></button>
+      <button type="button" data-act="info"><span>How power-ups work</span><b>›</b></button>
+      <button type="button" id="restart"><span>Start a new draft</span><b>›</b></button>
+    </div>
+    <p>Best season so far: <b>${b ? `${b.w}-${82 - b.w}` : "none yet"}</b></p>
+    ${howHTML()}
+    <button class="cta" data-act="close" type="button" style="margin-top:14px">Done</button></div></div>`;
+}
 function showInfo() {
   document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="pt">
     <h3 id="pt">Power-ups</h3><p>Each one works once per game.</p>
     ${Object.values(PU).map(u => `<p><b>${u.name}</b>: ${u.help}</p>`).join("")}
-    <p><b>Respins</b>: ${C.respins.team} team and ${C.respins.era} era respins, free every round.</p>
+    <p><b>Respins</b>: ${C.respins.team} team and ${C.respins.era} era respins for the whole draft, so save them for when you need them.</p>
     <button class="cta" data-act="close" type="button">Got it</button></div></div>`;
 }
 
@@ -614,8 +625,9 @@ document.body.addEventListener("click", e => {
   const act = b.dataset.act;
   if (act === "close") { if (e.target === b || b.tagName === "BUTTON") document.getElementById("modal").innerHTML = ""; return; }
   if (act === "info") { showInfo(); return; }
+  if (b.id === "settings") { showSettings(); return; }
   if (act === "cancel") { if (S.mode === "double" && S.quota === 2) S.quota = 1; S.mode = null; S.sel = null; S.selPrime = false; render(); return; }
-  if (act === "unsel") { S.sel = null; S.selPrime = false; render(); return; }
+  if (act === "unsel") { S.sel = null; S.selPrime = false; S.move = null; render(); return; }
   if (act === "court") { S.showCourt = !S.showCourt; render(); return; }
   if (b.id === "spin") { buzz(15); doSpin(); return; }
   if (b.dataset.pu) {
@@ -628,7 +640,7 @@ document.body.addEventListener("click", e => {
     return;
   }
   if (b.classList.contains("row")) {
-    const id = +b.dataset.id;
+    const id = +b.dataset.id; S.move = null;
     if (S.sel === id) { S.sel = null; S.selPrime = false; SFX.unpop(); } else { S.sel = id; S.selPrime = b.dataset.prime === "1"; SFX.pop(); buzz(8); }
     render();
     if (matchMedia("(max-width:900px)").matches) window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
@@ -641,7 +653,18 @@ document.body.addEventListener("click", e => {
       const gone = L[slot].name; delete S.ids[slot]; S.pu.trade = 1; S.mode = null; SFX.whoosh(); buzz(15);
       toast(`${gone} traded. His spot is open.`); render(); return;
     }
-    if (S.sel == null) { toast(L[slot] ? `${L[slot].name}` : S.cur ? "Pick a player from the list first." : "Spin first."); return; }
+    if (S.sel == null) {
+      if (S.move) {
+        const from = S.move, a = L[from], o = L[slot];
+        if (slot === from) { S.move = null; SFX.unpop(); render(); return; }
+        if (!DD.fits(a, slot)) { SFX.buzz(); buzz(30, 2); toast(`${a.name} can't play ${slot === "6TH" ? "6th man" : slot}.`); return; }
+        if (o && !DD.fits(o, from)) { SFX.buzz(); buzz(30, 2); toast(`${o.name} can't play ${from === "6TH" ? "6th man" : from}, so they can't swap.`); return; }
+        S.ids[slot] = a.id; if (o) S.ids[from] = o.id; else delete S.ids[from];
+        S.move = null; SFX.place(); buzz(20, 2); toast(o ? `Swapped ${last(a.name)} and ${last(o.name)}.` : `${last(a.name)} moved to ${slot === "6TH" ? "6th man" : slot}.`); render(); return;
+      }
+      if (L[slot]) { S.move = slot; SFX.pop(); buzz(8); render(); return; }
+      toast(S.cur ? "Pick a player from the list first." : "Spin first."); return;
+    }
     if (L[slot]) { toast("That spot is taken."); return; }
     if (!DD.fits(P[S.sel], slot)) { SFX.buzz(); buzz(30, 2); toast(`${P[S.sel].name} can't play ${slot}.`); return; }
     SFX.place(); buzz(20, 2); place(slot); render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return;
@@ -650,7 +673,7 @@ document.body.addEventListener("click", e => {
   if ((b.id === "rt" && S.re.team > 0) || (b.id === "re" && S.re.era > 0)) buzz(10);
   if (b.id === "rt" && S.re.team > 0) { const n = DD.respinTeam(P, lineup(), S.cur, r); if (n) animateReels("team", n, () => { S.cur = n; S.re.team--; S.sel = null; S.q = ""; render(); }); return; }
   if (b.id === "re" && S.re.era > 0) { const n = DD.respinEra(P, lineup(), S.cur, r); if (n) animateReels("era", n, () => { S.cur = n; S.re.era--; S.sel = null; S.q = ""; render(); }); return; }
-  if (b.id === "again" || b.id === "restart") { S = fresh(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "again" || b.id === "restart") { document.getElementById("modal").innerHTML = ""; S = fresh(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
   if (b.id === "details") { view = view === "detailed" ? "simple" : "detailed"; store("dd-view", view); S.sort = null; render(); return; }
   if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }

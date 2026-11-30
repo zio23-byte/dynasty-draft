@@ -137,6 +137,14 @@ def make_row(pid, fr, era, g):
     order = ["PG", "SG", "SF", "PF", "C"]
     pos = [p for p in posm.index if posm[p] >= 0.2 * MP and p in order] or [posm.index[0]]
     pos = sorted(set(pos), key=order.index)
+    if len(pos) == 1:                            # give every player a realistic secondary position
+        p0 = pos[0]
+        if p0 == "PG": extra = "SG"
+        elif p0 == "SG": extra = "PG" if out["aast"] >= 6 else "SF"
+        elif p0 == "SF": extra = "PF" if out["atrb"] >= 6.5 else "SG"
+        elif p0 == "PF": extra = "C" if (out["ablk"] or 0) >= 1.0 or out["atrb"] >= 9 else "SF"
+        else: extra = "PF"
+        pos = sorted({p0, extra}, key=order.index)
     name = names[pid]
     K = (pid, fr, era)
     # Roles from the numbers

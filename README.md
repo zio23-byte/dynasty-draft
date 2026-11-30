@@ -7,9 +7,9 @@ Draft an all-time basketball team one spin at a time. Unlike a pure-stats draft 
 - **Pedigree**: Hall of Fame, All-Star, All-NBA (all three teams) and All-Defense selections, MVPs, Finals MVPs, DPOYs and rings. Rings are weighted by the player's stature, so role players with rings don't outrank ringless stars.
 - **Chemistry**: a playmaker, shooters, a rim protector, a stopper and a rebounder; glue guys, leaders and closers help; three or more alpha scorers clash; real teammates (same franchise and decade) get a bonus.
 
-Each round you **spin** for a franchise and a decade, with **3 free team respins and 3 free era respins**. Tap a player, then tap his spot on the court. Draft PG, SG, SF, PF, C and a sixth man, then play an 82-game season and the playoffs.
+Each round you **spin** for a franchise and a decade, with **3 team respins and 3 era respins for the whole draft**. Tap a player, then tap his spot on the court; tap a player already on the court to move him or swap him with a teammate. Every player has a primary and a secondary position. Draft PG, SG, SF, PF, C and a sixth man, then play an 82-game season and the playoffs.
 
-**Power-ups** (each once per game): **Double pick** (two players from one spin), **Trade** (send a player on the court away to reopen his spot) and **Prime** (upgrade a player to his best single season, with the accolades of that decade with that team). Use **Details on/off** in the header to switch between just PPG/RPG/APG/SPG/BPG and the full view with value, WS/48, BPM, accolades and roles.
+**Power-ups** (each once per game): **Double pick** (two players from one spin), **Trade** (send a player on the court away to reopen his spot) and **Prime** (upgrade a player to his best single season, with the accolades of that decade with that team). Open **Settings** (the gear) for sound, **advanced stats on/off**, the scoring guide and a new draft. Advanced stats switch between just PPG/RPG/APG/SPG/BPG and the full view with value, WS/48, BPM, accolades and roles.
 
 ## Play it on your phone like an app
 

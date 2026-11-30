@@ -2,7 +2,7 @@
    Pure functions; works in the browser (window.DD) and in Node (module.exports). */
 (function (root) {
   const CONFIG = {
-    respins: { team: 3, era: 3 },      // free respins per round
+    respins: { team: 3, era: 3 },      // free respins for the whole draft
     slots: ["PG", "SG", "SF", "PF", "C", "6TH"],
     statScale: 0.55, statBase: 9,       // compresses the stat gap so role players and intangibles matter
     softCap: 20, softRate: 0.35,        // diminishing returns: box value above 20 counts at 35%
