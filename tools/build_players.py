@@ -20,6 +20,7 @@ SRC = sys.argv[1] if len(sys.argv) > 1 else "."
 OUT = sys.argv[2] if len(sys.argv) > 2 else "players.js"
 FIRST, LAST = 1961, 2026          # seasons by end year: 1960-61 .. 2025-26 (the current, unfinished season is left out)
 MIN_MP, MIN_G = 2000, 60           # a stint needs this many minutes and games to make the pool
+                                   # (scaled down when the franchise only existed for 1-2 seasons of that decade)
 
 # Historical team codes -> current franchise
 FR = {"ATL":"ATL","STL":"ATL","BOS":"BOS","NJN":"BKN","NYN":"BKN","NYA":"BKN","NJA":"BKN","BRK":"BKN",
@@ -63,6 +64,17 @@ except Exception:
 def rd(name): return pd.read_csv(f"{SRC}/{name}.csv")
 tot = rd("Player Totals"); adv = rd("Advanced"); ts = rd("Team Summaries")
 pace = ts[ts.team == "League Average"].set_index(["season", "lg"])["pace"].to_dict()
+# What each franchise was called in each decade (Thunder 2000s -> SEA SuperSonics), and how many seasons it played
+tt = ts[(ts.team != "League Average") & ts.abbreviation.isin(FR.keys()) & ts.season.between(FIRST, LAST)].copy()
+tt = tt[(tt.lg == "NBA") | ((tt.lg == "ABA") & tt.abbreviation.isin(ABA_KEEP))]
+tt["fr"], tt["era"] = tt.abbreviation.map(FR), ((tt.season - 1) // 10) * 10
+SHOW = {"PHO": "PHX", "BRK": "BKN", "CHO": "CHA"}                 # modern spellings of Basketball-Reference codes
+TEAM_ERA, SEASONS = {}, {}
+for (fr, era), g in tt.groupby(["fr", "era"]):
+    top = g.groupby("abbreviation").season.nunique().sort_values(ascending=False).index[0]
+    name = g[g.abbreviation == top].sort_values("season").team.iloc[-1].replace("*", "").strip()
+    TEAM_ERA[f"{fr}|{int(era)}"] = [SHOW.get(top, top), name]
+    SEASONS[(fr, int(era))] = g.season.nunique()
 
 key = ["season", "lg", "player_id", "team"]
 df = tot.merge(adv[key + ["ws", "bpm", "dbpm", "usg_percent", "ast_percent", "trb_percent", "blk_percent", "stl_percent"]],
@@ -101,6 +113,9 @@ AD1, AD2 = team("All-Defense", "1st"), team("All-Defense", "2nd")
 aw = rd("Player Award Shares"); win = aw[aw.winner == True]
 MVP = tally(win[win.award == "nba mvp"]); ABAMVP = tally(win[win.award == "aba mvp"]); DPOY = tally(win[win.award == "nba dpoy"])
 ci = rd("Player Career Info"); HOF = dict(zip(ci.player_id, ci.hof))
+LABEL = dict(zip(ci.player_id, ci.pos.fillna("")))
+LABEL_POS = {"G": ["PG", "SG"], "F": ["SF", "PF"], "C": ["C"], "G-F": ["SG", "SF"], "F-G": ["SG", "SF"],
+             "F-C": ["PF", "C"], "C-F": ["PF", "C"]}
 RINGS = df[df.ring].groupby(["player_id", "fr", "era"]).season.nunique().to_dict()
 names = df.groupby("player_id").player.first().to_dict()
 ids_by_name = {}
@@ -138,30 +153,27 @@ def make_row(pid, fr, era, g):
     posm = g.groupby("pos").mp.sum().sort_values(ascending=False)
     order = ["PG", "SG", "SF", "PF", "C"]
     pos = [p for p in posm.index if posm[p] >= 0.2 * MP and p in order] or [posm.index[0]]
+    # Positions come from data first:
+    #  - every position he was listed at for 20%+ of the stint's minutes (Basketball-Reference, one per season)
+    #  - 1996-97 on: every position he actually played 10%+ of his minutes at (play-by-play estimates)
+    #  - before that, when no play-by-play exists: his career position label (G, F, C, G-F, F-C)
     pos = set(pos)
-    # Time actually spent at each position (play-by-play data, 1997-98 on): 10%+ of minutes counts
     pb = g[g.pg_percent.notna()]
     if pb.mp.sum() >= 0.3 * MP:
         for col, pz in zip(["pg_percent", "sg_percent", "sf_percent", "pf_percent", "c_percent"], order):
             if (pb[col] * pb.mp).sum() / pb.mp.sum() >= 10: pos.add(pz)
+    else:
+        pos.update(LABEL_POS.get(LABEL.get(pid, ""), []))
     pos = sorted(pos, key=order.index)
-    # Big playmakers (Magic, LeBron, Giannis types) cover one more position
     lo, hi = order.index(pos[0]), order.index(pos[-1])
-    if out["aast"] >= 6 and out["atrb"] >= 7:   # point guards with size stretch the other way (Magic, Kidd)
-        if lo > 0: lo -= 1
-        else: hi = min(4, hi + 1)
-    pos = order[lo:hi + 1]                       # positions are a continuous range (PG/SF -> PG/SG/SF)
     prim = order.index(posm.index[0]) if posm.index[0] in order else lo
+    if lo == hi:                                 # data shows only one spot: add his natural partner by his stats
+        reb_, ast_ = out["atrb"], out["aast"]
+        lo, hi = {0: (0, 1), 1: (1, 2), 2: (2, 3) if reb_ >= 6.5 else (1, 2),
+                  3: (2, 3) if ast_ >= 3 else (3, 4), 4: (3, 4)}[lo]
+    pos = order[lo:hi + 1]                       # a continuous range (PG/SF -> PG/SG/SF)
     while len(pos) > 4:                          # drop whichever end is farthest from his main position
         pos = pos[1:] if prim - order.index(pos[0]) > order.index(pos[-1]) - prim else pos[:-1]
-    if len(pos) == 1:                            # give every player a realistic secondary position
-        p0 = pos[0]
-        if p0 == "PG": extra = "SG"
-        elif p0 == "SG": extra = "PG" if out["aast"] >= 6 else "SF"
-        elif p0 == "SF": extra = "PF" if out["atrb"] >= 6.5 else "SG"
-        elif p0 == "PF": extra = "C" if (out["ablk"] or 0) >= 1.0 or out["atrb"] >= 9 else "SF"
-        else: extra = "PF"
-        pos = sorted({p0, extra}, key=order.index)
     name = names[pid]
     K = (pid, fr, era)
     # Roles from the numbers
@@ -209,7 +221,8 @@ def season_talent(x):
 
 rows = []
 for (pid, fr, era), g in df.groupby(["player_id", "fr", "era"]):
-    if g.g.sum() < MIN_G or g.mp.sum() < MIN_MP: continue
+    share = min(1.0, SEASONS.get((fr, int(era)), 10) / 3)      # e.g. 1989-90 Magic: one season -> a third of the cutoff
+    if g.g.sum() < MIN_G * share or g.mp.sum() < MIN_MP * share: continue
     rows.append(make_row(pid, fr, era, g))
 
 # Prime: each kept player's best single season (40+ games, 1,200+ minutes for one team),
@@ -236,6 +249,8 @@ with open(OUT, "w", encoding="utf-8") as f:
             "         All-Defense 1st, 2nd, games, pace factor, player id]\n"
             "   adj* = per game rescaled to 100 possessions with each season's league pace. Do not edit by hand: rerun the script. */\n")
     f.write("window.TEAMS = " + json.dumps(TEAMS) + ";\n")
+    f.write("/* What each franchise was called in each decade: [code, full name] */\n")
+    f.write("window.TEAM_ERA = " + json.dumps(TEAM_ERA, ensure_ascii=False) + ";\n")
     f.write("window.PLAYERS = [\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n];\n")
     f.write("/* Prime seasons: same row layout for one season, plus the season's end year. */\n")
     f.write("window.PRIMES = [\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in primes) + "\n];\n")

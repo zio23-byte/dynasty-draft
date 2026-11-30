@@ -224,7 +224,10 @@ const r = DD.rng(Date.now() % 2147483646 + 1);
 const PRIME = new Map();                      // player id -> his best single season (Prime power-up)
 DD.build(window.PRIMES || []).forEach(p => { p.id = P.length; p.isPrime = true; P.push(p); PRIME.set(p.pid, p); });
 const seasonLabel = s => `${s - 1}-${String(s).slice(2)}`;
-const where = p => `${p.team} · ${p.isPrime ? seasonLabel(p.season) : era(p.era)}`;
+const TE = window.TEAM_ERA || {};
+const code = (t, e) => (TE[t + "|" + e] || [t])[0];                 // what the franchise was called that decade
+const tname = (t, e) => (TE[t + "|" + e] || [])[1] || TEAMS[t] || t;
+const where = p => `${code(p.team, p.era)} · ${p.isPrime ? seasonLabel(p.season) : era(p.era)}`;
 const SPOTS = { C: [31, 37], PF: [69, 37], SF: [15, 63], SG: [85, 63], PG: [50, 79], "6TH": [11, 86] };
 const STATS = [["pts","PPG"],["reb","RPG"],["ast","APG"],["stl","SPG"],["blk","BPG"]];
 const ICON = {
@@ -440,7 +443,7 @@ function renderDraft() {
       <div class="round">ROUND ${Math.min(filled + 1, C.slots.length)} / ${C.slots.length}</div>
       <div class="prog">${C.slots.map((_, i) => `<i class="${i < filled + 1 ? "on" : ""}"></i>`).join("")}</div>
       <div class="reels">
-        <div class="reel"><small>TEAM</small><div class="window"><div class="reelstrip" id="sTeam">${stripItems("team", cur && cur.team)}</div><div class="shade"></div></div></div>
+        <div class="reel"><small>TEAM</small><div class="window"><div class="reelstrip" id="sTeam">${stripItems("team", cur && cur.team, cur && cur.era)}</div><div class="shade"></div></div></div>
         <div class="reel era"><small>ERA</small><div class="window"><div class="reelstrip" id="sEra">${stripItems("era", cur && cur.era)}</div><div class="shade"></div></div></div>
       </div>
       ${cur ? `<div class="respins">
@@ -454,7 +457,7 @@ function renderDraft() {
     </section>
     <section class="sheet" id="sheet">
       ${cur ? `<button class="handle" type="button" data-act="court" aria-label="Show the court"><svg viewBox="0 0 26 14"><path d="M3 3l10 8 10-8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button>
-      <h2>${esc(cur.team)} · ${era(cur.era)}</h2>
+      <h2>${esc(code(cur.team, cur.era))} · ${era(cur.era)}</h2>
       <div class="tools">
         <input id="q" type="search" placeholder="Search…" value="${esc(S.q)}" aria-label="Search players">
         ${["ALL", "G", "F", "C"].map(f => `<button class="fb" type="button" data-filt="${f}" aria-pressed="${S.filt === f}">${f}</button>`).join("")}
@@ -503,7 +506,7 @@ function renderResult() {
     <div class="strip" aria-label="Game by game results">${sea.games.map(w => `<i class="${w ? "" : "l"}"></i>`).join("")}</div>
     <div class="cols">
       <div><h2 class="h">Your lineup</h2><ul class="lu">${C.slots.map(s => { const p = L[s];
-        return `<li><span class="ps">${s === "6TH" ? "6th" : s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(TEAMS[p.team] || p.team)} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)} · ${STATS.map(([k]) => f1(p[k])).join(" / ")}</span></span><span class="v">${f1(p.ovr)}</span></li>`; }).join("")}</ul>
+        return `<li><span class="ps">${s === "6TH" ? "6th" : s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(tname(p.team, p.era))} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)} · ${STATS.map(([k]) => f1(p[k])).join(" / ")}</span></span><span class="v">${f1(p.ovr)}</span></li>`; }).join("")}</ul>
         <h2 class="h" style="margin-top:22px">Power breakdown</h2>
         ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
       <div><h2 class="h">Chemistry report</h2><ul class="chem">${R.notes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : "neg-v"}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul></div>
@@ -520,11 +523,11 @@ function render() {
 
 /* ---------- actions ---------- */
 const ORDER = { team: Object.keys(TEAMS).sort(), era: DD.ERAS };
-const lab = (kind, v) => kind === "team" ? esc(v) : era(v);
-function stripItems(kind, v) {
+const lab = (kind, v, e) => kind === "team" ? esc(code(v, e)) : era(v);
+function stripItems(kind, v, e) {
   if (v == null) return `<b></b><b class="q">?</b><b></b>`;
   const o = ORDER[kind], i = o.indexOf(v), n = o.length;
-  return [o[(i - 1 + n) % n], v, o[(i + 1) % n]].map(x => `<b>${lab(kind, x)}</b>`).join("");
+  return [o[(i - 1 + n) % n], v, o[(i + 1) % n]].map(x => `<b>${lab(kind, x, e)}</b>`).join("");
 }
 function placeStrips() {                       // centre item 1 of each strip in its window
   for (const el of document.querySelectorAll(".reelstrip")) {
@@ -546,7 +549,7 @@ function animateReels(which, target, done) {
     const steps = loops * n + ((t - s0 + n) % n);
     const seq = [];
     for (let k = -1; k <= steps + 1; k++) seq.push(o[(s0 + k + n * 10) % n]);
-    el.innerHTML = seq.map(x => `<b>${lab(kind, x)}</b>`).join("");
+    el.innerHTML = seq.map(x => `<b>${lab(kind, x, target.era)}</b>`).join("");
     const ih = el.firstElementChild.offsetHeight, off = (el.parentElement.clientHeight - ih) / 2;
     const from = off - ih, to = off - (steps + 1) * ih;
     const dur = which === "both" ? (kind === "team" ? 1700 : 2300) : 1500;
