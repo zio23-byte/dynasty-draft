@@ -197,6 +197,29 @@ details p{color:var(--mute);font-size:15px}
 textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.4 Barlow,sans-serif}
 .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw}
 .toast.on{opacity:1}
+/* main menu */
+.logo{background:none;border:0;padding:0;color:inherit}
+.menu{max-width:560px;margin:0 auto;padding:clamp(18px,6vh,56px) 0 20px;text-align:center}
+.menu .ball{width:72px;height:72px;margin:0 auto 10px;display:block}
+.menu h1{font:clamp(52px,15vw,84px)/.92 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em}
+.menu h1 span{color:var(--orange)}
+.menu .tagline{color:var(--mute);margin:10px 0 22px}
+.cont{width:100%;min-height:56px;margin-bottom:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font:700 18px/1.2 "Barlow Condensed",sans-serif;display:flex;align-items:center;justify-content:center;gap:8px}
+.cont small{color:var(--mute);font:500 14px/1 Barlow,sans-serif}
+.modes{display:grid;gap:12px}
+.mode{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:16px 18px;border-radius:18px;border:0;color:#fff;min-height:112px}
+.mode.classic{background:linear-gradient(135deg,#ff7a1a,#c94f00);box-shadow:0 5px 0 #8a3600}
+.mode.gaunt{background:linear-gradient(135deg,#8b3dff,#5a1fc2);box-shadow:0 5px 0 #3d128a}
+.mode:active{transform:translateY(3px);box-shadow:none}
+.mode svg{width:46px;height:46px}
+.mode b{display:block;font:34px/1 Anton,Impact,sans-serif;letter-spacing:.01em}
+.mode span span{display:block;margin-top:4px;font:500 15px/1.35 Barlow,sans-serif;opacity:.92}
+.mode[data-armed="1"]{outline:3px solid var(--ink);outline-offset:3px}
+.mstats{display:flex;justify-content:center;gap:24px;margin:22px 0 6px;color:var(--mute);font-size:14px}
+.mstats b{display:block;color:var(--ink);font:26px/1.1 Anton,Impact,sans-serif}
+.mlinks{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+.modechip{display:inline-block;margin-bottom:6px;padding:3px 10px;border-radius:99px;font:700 12px/1.4 "Barlow Condensed",sans-serif;letter-spacing:.06em}
+.modechip.classic{background:#3a2210;color:var(--orange2)}.modechip.gaunt{background:#2b1752;color:var(--purple2)}
 /* hall of fame + gauntlet */
 .hofb svg{width:22px;height:22px}
 .cta.alt{background:var(--purple);color:#fff}
@@ -249,7 +272,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 </head>
 <body>
 <header><div class="bar">
-  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ff7a1a"/><path d="M2 16h28M16 2v28M6 6c5 4 5 16 0 20M26 6c-5 4-5 16 0 20" stroke="#1a0d04" stroke-width="1.6" fill="none"/></svg><span>Dynasty Draft</span></div>
+  <button class="logo" id="tomenu" type="button" aria-label="Main menu"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ff7a1a"/><path d="M2 16h28M16 2v28M6 6c5 4 5 16 0 20M26 6c-5 4-5 16 0 20" stroke="#1a0d04" stroke-width="1.6" fill="none"/></svg><span>Dynasty Draft</span></button>
   <div class="sp"></div>
   <button class="ghost snd hofb" id="hofbtn" type="button" aria-label="Hall of Fame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a4 4 0 0 1-3 4M7 5H4v2a4 4 0 0 0 3 4"/></svg></button>
   <button class="ghost snd" id="settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -375,13 +398,14 @@ const buzz = (ms, taps = 1) => {
 };
 const ICON_SND = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${on ? `<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>` : `<path d="M17 9l5 6M22 9l-5 6"/>`}</svg>`;
 
-function fresh() { return { v: P.length, phase: "draft", ids: {}, cur: null, re: { ...C.respins }, quota: 1, mode: null, sel: null, selPrime: false,
+function fresh(gm) { return { v: P.length, gmode: gm || (S && S.gmode) || "classic", phase: "draft", ids: {}, cur: null, re: { ...C.respins }, quota: 1, mode: null, sel: null, selPrime: false,
   pu: { double: 0, trade: 0, prime: 0 }, move: null, q: "", filt: "ALL", sort: null, result: null }; }
 function lineup() { const L = {}; for (const s of C.slots) if (S.ids[s] != null) L[s] = P[S.ids[s]]; return L; }
 function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2000); }
 
+let atMenu = true;   // the app opens on the main menu
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- pool shown in the sheet ---------- */
@@ -489,6 +513,7 @@ function renderDraft() {
   app.innerHTML = `
   <div class="grid${placing ? " placing" : ""}${sheetup ? " sheetup" : ""}${cur ? "" : " prespin"}">
     <section class="left">
+      <div style="text-align:center"><span class="modechip ${S.gmode === "gauntlet" ? "gaunt" : "classic"}">${S.gmode === "gauntlet" ? "GAUNTLET MODE" : "CLASSIC MODE"}</span></div>
       <div class="round">ROUND ${Math.min(filled + 1, C.slots.length)} / ${C.slots.length}</div>
       <div class="prog">${C.slots.map((_, i) => `<i class="${i < filled + 1 ? "on" : ""}"></i>`).join("")}</div>
       <div class="reels">
@@ -566,11 +591,41 @@ function renderResult() {
   </section>${howHTML()}`;
 }
 function render() {
-  S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
+  atMenu ? renderMenu() : S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
   placeStrips();
   if (document.getElementById("setbox")) showSettings();
 }
 
+
+/* ---------- Main menu ---------- */
+function inProgress() {
+  if (!S) return false;
+  if (S.phase === "draft") return Object.keys(S.ids).length > 0 || !!S.cur;
+  return S.phase === "result" || (S.phase === "gauntlet" && !!S.gt);
+}
+function contLabel() {
+  const m = S.gmode === "gauntlet" ? "Gauntlet" : "Classic";
+  if (S.phase === "draft") return `Continue ${m} draft <small>round ${Math.min(Object.keys(S.ids).length + 1, 6)} of 6</small>`;
+  if (S.phase === "result") return `Back to your results <small>${S.result.season.wins}-${S.result.season.losses}</small>`;
+  return S.gt.done ? `Back to your Gauntlet run <small>${S.gt.champ ? "champions" : "run over"}</small>` : `Continue the Gauntlet <small>${RUNGS[S.gt.rung].toLowerCase()}</small>`;
+}
+function renderMenu() {
+  const best = load("dd-best"), gb = load("dd-gbest"), saved = hofList().length;
+  app.innerHTML = `<section class="menu">
+    <svg class="ball" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ff7a1a"/><path d="M2 16h28M16 2v28M6 6c5 4 5 16 0 20M26 6c-5 4-5 16 0 20" stroke="#1a0d04" stroke-width="1.6" fill="none"/></svg>
+    <h1>DYNASTY<br><span>DRAFT</span></h1>
+    <p class="tagline">Spin a franchise and a decade. Draft six players from every era. Build a dynasty.</p>
+    ${inProgress() ? `<button class="cont" id="mcont" type="button">${contLabel()}</button>` : ""}
+    <div class="modes">
+      <button class="mode classic" type="button" data-mode="classic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/></svg>
+        <span><b>CLASSIC</b><span>Draft six players, then play an 82-game season and the playoffs. Can you go 82-0?</span></span></button>
+      <button class="mode gaunt" type="button" data-mode="gauntlet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a4 4 0 0 1-3 4M7 5H4v2a4 4 0 0 0 3 4"/></svg>
+        <span><b>GAUNTLET</b><span>Draft six players, then survive five best-of-seven series against history's best teams, up to the '92 Dream Team.</span></span></button>
+    </div>
+    <div class="mstats"><span><b>${best ? best.w + "-" + (82 - best.w) : "—"}</b>best record</span><span><b>${gb ? (gb.champ ? "5/5" : gb.cleared + "/5") : "—"}</b>best Gauntlet</span><span><b>${saved}</b>saved teams</span></div>
+    <div class="mlinks"><button class="ghost" id="openhof" type="button">Hall of Fame</button><button class="ghost" id="msettings" type="button">Settings & how it works</button></div>
+  </section>`;
+}
 
 /* ---------- Hall of Fame: finished teams you want to keep ---------- */
 const hofList = () => load("dd-hof") || [];
@@ -581,7 +636,7 @@ const snapPlayer = (s, p) => ({ s, name: p.name, sub: `${tname(p.team, p.era)} �
   st: STATS.map(([k]) => f1(p[k])).join(" / "), ovr: +p.ovr.toFixed(1), ref: [p.pid, p.team, p.era, p.isPrime ? p.season : 0] });
 function hofEntry() {
   const L = lineup(), R = S.result.rating, sea = S.result.season, g = DD.grade(sea.wins);
-  return { id: S.result.id, at: Date.now(), name: "", w: sea.wins, l: sea.losses, g: g.g, label: g.label, po: poShort(sea),
+  return { id: S.result.id, mode: S.gmode || "classic", at: Date.now(), name: "", w: sea.wins, l: sea.losses, g: g.g, label: g.label, po: poShort(sea),
     champ: !!(sea.playoffs && sea.playoffs.champion), power: +R.power.toFixed(1), notes: R.notes.map(n => [n.v, n.label]),
     players: C.slots.map(s => snapPlayer(s, L[s])), gt: S.result.gt || null };
 }
@@ -606,7 +661,7 @@ function showHof() {
     <div class="hof">${list.map(e => `<details>
       <summary><span class="hr">${e.w}<span class="d">-</span>${e.l}</span><span class="ht"><span id="hn-${e.id}">${esc(e.name || e.players.slice(0, 5).map(p => last(p.name)).join(", "))}</span>
         <small>${e.g} ${esc(e.label)} · ${esc(e.po)} · ${d(e.at)}</small>
-        ${e.champ ? `<span class="tag gold">Champions</span>` : ""}${e.gt ? `<span class="tag pur">${esc(gtTag(e.gt))}</span>` : ""}<span class="tag">Power ${f1(e.power)}</span></span></summary>
+        ${e.champ ? `<span class="tag gold">Champions</span>` : ""}${e.gt ? `<span class="tag pur">${esc(gtTag(e.gt))}</span>` : ""}<span class="tag">${e.mode === "gauntlet" ? "Gauntlet mode" : "Classic"} · power ${f1(e.power)}</span></span></summary>
       <input class="hofname" data-name="${e.id}" placeholder="Name this team" value="${esc(e.name || "")}" maxlength="40" aria-label="Team name">
       <ul class="lu">${e.players.map(p => `<li><span class="ps">${p.s === "6TH" ? "6th" : p.s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(p.sub)} · ${esc(p.st)}</span></span><span class="v">${f1(p.ovr)}</span></li>`).join("")}</ul>
       <div class="row2"><button class="cta alt" type="button" data-hofg="${e.id}">Play the Gauntlet</button><button class="ghost" type="button" data-hofdel="${e.id}">Remove</button></div>
@@ -671,12 +726,12 @@ function renderGauntlet() {
       <div class="mid">VS</div>
       ${opp ? sideHTML(oname(opp), opp.L, opp.power, g.odds != null ? ` · your series odds <b>${g.odds}%</b>` : "") : `<div class="side"><h3>???</h3><p class="pw">Spin to draw your ${esc(RUNGS[g.rung].toLowerCase())} opponent.</p></div>`}
     </div>
-    ${opp && !se ? `<div class="actions"><button class="cta" id="gplay" type="button">Play the series</button><button class="ghost" id="gback" type="button">Quit the run</button></div>` : ""}
+    ${opp && !se ? `<div class="actions"><button class="cta" id="gplay" type="button">Play the series</button><button class="ghost" id="${g.from === "menu" ? "gquit" : "gback"}" type="button">Quit the run</button></div>` : ""}
     ${se ? `<ul class="games">${se.games.map((x, i) => `<li class="${x.won ? "w" : "l"}" style="animation-delay:${g.fresh ? i * 0.45 : 0}s"><small>Game ${i + 1}</small><b>${x.won ? "W" : "L"}</b><span>${x.us}-${x.them}</span><small>${x.home ? "home" : "away"}</small></li>`).join("")}</ul>
       <div style="animation:gin .4s both;animation-delay:${g.fresh ? se.games.length * 0.45 : 0}s">
       <p class="verdict ${g.champ ? "g" : se.won ? "w" : "l"}">${g.champ ? "GAUNTLET CHAMPIONS" : se.won ? `WON ${se.w}-${se.l}` : `LOST ${se.w}-${se.l}`}</p>
       <p class="sub">${g.champ ? `You beat ${esc(oname(opp))} to finish all five rounds.` : se.won ? `${esc(oname(opp))} are out. On to the ${esc(RUNGS[g.rung + 1].toLowerCase())}.` : `${esc(oname(opp))} end your run in the ${esc(RUNGS[g.rung].toLowerCase())}.`}</p>
-      <div class="actions">${se.won && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}</div></div>` : ""}
+      <div class="actions">${se.won && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}${g.from === "menu" ? `<button class="ghost" id="gnew" type="button">New Gauntlet draft</button><button class="ghost" id="gback" type="button">Main menu</button>` : `<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}`}</div></div>` : ""}
   </section>`;
   g.fresh = false;
 }
@@ -770,6 +825,7 @@ function place(slot) {
 function finish() {
   const L = lineup(), rating = DD.rate(L), season = DD.season(rating.power, r);
   S.result = { id: Date.now(), rating, season }; S.phase = "result"; S.mode = null;
+  if (S.gmode === "gauntlet") { gtStart({ ...S.ids }, S.result.id); S.gt.from = "menu"; SFX.power("double"); return; }
   setTimeout(() => SFX.result(season.wins), 250);
   const b = load("dd-best"); if (!b || season.wins > b.w) store("dd-best", { w: season.wins });
 }
@@ -806,7 +862,16 @@ document.body.addEventListener("click", e => {
   const act = b.dataset.act;
   if (act === "close") { if (e.target === b || b.tagName === "BUTTON") document.getElementById("modal").innerHTML = ""; return; }
   if (act === "info") { showInfo(); return; }
-  if (b.id === "settings") { showSettings(); return; }
+  if (b.id === "settings" || b.id === "msettings") { showSettings(); return; }
+  if (b.id === "tomenu") { document.getElementById("modal").innerHTML = ""; atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "mcont") { atMenu = false; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.dataset.mode) {
+    if (inProgress() && b.dataset.armed !== "1") {
+      document.querySelectorAll("[data-mode]").forEach(x => delete x.dataset.armed);
+      b.dataset.armed = "1"; toast("This replaces your current game. Tap again to start."); return;
+    }
+    S = fresh(b.dataset.mode); atMenu = false; SFX.lever(); buzz(15); render(); window.scrollTo({ top: 0 }); return;
+  }
   if (b.id === "hofbtn" || b.id === "openhof") { showHof(); return; }
   if (b.dataset.hofdel) {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to remove"; return; }
@@ -840,6 +905,9 @@ document.body.addEventListener("click", e => {
   }
   if (b.id === "gnext") { const g = S.gt; g.hist.push({ opp: g.opp, w: g.series.w, l: g.series.l }); g.rung++; g.opp = null; g.series = null; g.odds = null; render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
   if (b.id === "gagain") { gtStart(S.gt.ids, S.gt.src); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "gback" && S.gt.from === "menu") { S = fresh("gauntlet"); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "gquit") { if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to quit"; return; } S = fresh("gauntlet"); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "gnew") { S = fresh("gauntlet"); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gback") { S.phase = S.gt.from === "result" && S.result ? "result" : "draft"; S.gt = null; render(); window.scrollTo({ top: 0 }); return; }
   if (act === "cancel") { if (S.mode === "double" && S.quota === 2) S.quota = 1; S.mode = null; S.sel = null; S.selPrime = false; render(); return; }
   if (act === "unsel") { S.sel = null; S.selPrime = false; S.move = null; render(); return; }
@@ -888,7 +956,7 @@ document.body.addEventListener("click", e => {
   if ((b.id === "rt" && S.re.team > 0) || (b.id === "re" && S.re.era > 0)) buzz(10);
   if (b.id === "rt" && S.re.team > 0) { const n = DD.respinTeam(P, lineup(), S.cur, r); if (n) animateReels("team", n, () => { S.cur = n; S.re.team--; S.sel = null; S.q = ""; render(); }); return; }
   if (b.id === "re" && S.re.era > 0) { const n = DD.respinEra(P, lineup(), S.cur, r); if (n) animateReels("era", n, () => { S.cur = n; S.re.era--; S.sel = null; S.q = ""; render(); }); return; }
-  if (b.id === "again" || b.id === "restart") { document.getElementById("modal").innerHTML = ""; S = fresh(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "again" || b.id === "restart") { document.getElementById("modal").innerHTML = ""; S = fresh(S.gmode); atMenu = false; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
   if (b.id === "details") { view = view === "detailed" ? "simple" : "detailed"; store("dd-view", view); S.sort = null; render(); return; }
   if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null; SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }

@@ -9,6 +9,8 @@ Draft an all-time basketball team one spin at a time. Unlike a pure-stats draft 
 
 Each round you **spin** for a franchise and a decade, with **3 team respins and 3 era respins for the whole draft**. Tap a player, then tap his spot on the court; tap a player already on the court to move him or swap him with a teammate. Positions come from data: the positions a player was listed at, real time-at-position from play-by-play (1996-97 on), and his career position label (G, F, C, G-F, F-C) for older eras. Every player covers at least two spots. Draft PG, SG, SF, PF, C and a sixth man, then play an 82-game season and the playoffs.
 
+**Modes**: the app opens on a main menu. *Classic* is draft, then an 82-game season and playoffs. *Gauntlet* is draft, then straight into five best-of-seven series. Tap the logo any time to get back to the menu; a game in progress can be continued from there.
+
 **Hall of Fame**: on the results screen, tap *Save to Hall of Fame* to keep a team you want to remember (up to 60, stored on your device). Open them from the trophy button: name a team, see its lineup and chemistry, or send it back through the Gauntlet.
 
 **The Gauntlet**: after a draft, spin for an opponent and play a best-of-seven series. Five rounds, each harder than the last: the best lineups of real franchise-decades (round 1 and 2), franchise All-Time teams and Team USA (1992 Dream Team, 2004, 2008 Redeem Team, 2012), and finally the decade All-Star teams. Lose once and the run is over.
