@@ -197,12 +197,61 @@ details p{color:var(--mute);font-size:15px}
 textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.4 Barlow,sans-serif}
 .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw}
 .toast.on{opacity:1}
+/* hall of fame + gauntlet */
+.hofb svg{width:22px;height:22px}
+.cta.alt{background:var(--purple);color:#fff}
+.ghost.saved{border-color:var(--gold);color:var(--gold)}
+.gt{margin-top:14px}
+.gt h1{font:clamp(34px,8vw,52px)/1 Anton,Impact,sans-serif;margin:6px 0 2px;text-align:center;letter-spacing:.01em}
+.gt .sub{text-align:center;color:var(--mute);margin:0 0 12px}
+.ladder{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 auto 16px;max-width:620px}
+.ladder li{list-style:none;text-align:center;padding:8px 2px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font:700 13px/1.15 "Barlow Condensed",sans-serif;color:var(--mute)}
+.ladder li.on{border-color:var(--purple2);color:var(--ink);box-shadow:0 0 0 2px #8b3dff55}
+.ladder li.ok{background:#123a2c;border-color:var(--win);color:var(--ink)}
+.ladder li.x{background:#3a1218;border-color:var(--loss);color:var(--ink)}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start;max-width:820px;margin:0 auto}
+.vs .mid{font:28px/1 Anton,Impact,sans-serif;color:var(--mute);padding-top:42px}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.side h3{font:700 19px/1.15 "Barlow Condensed",sans-serif;margin:0}
+.side .pw{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.side .pw b{color:var(--ink)}
+.side ol{list-style:none;margin:0;padding:0}
+.side li{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:4px;padding:4px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.25}
+.side li span:first-child{font:15px/1.2 Anton,Impact,sans-serif;color:var(--orange)}
+.side li small{display:block;color:var(--mute);font-size:12px}
+.reel.opp{background:var(--purple);box-shadow:0 3px 0 #5418b8;max-width:420px;margin:0 auto 14px}
+.reel.opp small{color:#1d0a45}
+.reel.opp .reelstrip b{font-size:clamp(22px,6vw,30px);white-space:nowrap}
+.games{list-style:none;margin:14px auto 0;padding:0;max-width:520px;display:grid;gap:6px}
+.games li{display:grid;grid-template-columns:3em 2.2em minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:600 16px/1 "Barlow Condensed",sans-serif;animation:gin .35s both}
+.games li b{font:20px/1 Anton,Impact,sans-serif}
+.games li.w b{color:var(--win)}.games li.l b{color:var(--loss)}
+.games li small{color:var(--mute);font-weight:500}
+@keyframes gin{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.games li{animation:none}}
+.verdict{text-align:center;font:clamp(28px,7vw,44px)/1.05 Anton,Impact,sans-serif;margin:16px 0 4px}
+.verdict.w{color:var(--win)}.verdict.l{color:var(--loss)}.verdict.g{color:var(--gold)}
+.gt .actions{justify-content:center}
+@media(max-width:640px){.vs{grid-template-columns:minmax(0,1fr)}.vs .mid{padding:0;text-align:center}}
+.hof{display:grid;gap:10px;margin-top:10px}
+.hof details{margin:0;padding:4px 12px}
+.hof summary{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:6px 0}
+.hof .hr{font:30px/1 Anton,Impact,sans-serif}
+.hof .hr .d{color:var(--orange)}
+.hof .ht{font:700 16px/1.2 "Barlow Condensed",sans-serif}
+.hof .ht small{display:block;color:var(--mute);font:500 13px/1.3 Barlow,sans-serif}
+.tag{display:inline-block;margin:3px 4px 0 0;padding:2px 7px;border-radius:6px;font:700 12px/1.3 "Barlow Condensed",sans-serif;background:var(--panel2);color:var(--mute)}
+.tag.gold{background:#3b2f0f;color:var(--gold)}.tag.pur{background:#2b1752;color:var(--purple2)}
+.hof .row2{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 8px}
+.hof .row2 button{min-height:40px}
+.hofname{width:100%;min-height:40px;margin-top:8px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 10px}
 </style>
 </head>
 <body>
 <header><div class="bar">
   <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ff7a1a"/><path d="M2 16h28M16 2v28M6 6c5 4 5 16 0 20M26 6c-5 4-5 16 0 20" stroke="#1a0d04" stroke-width="1.6" fill="none"/></svg><span>Dynasty Draft</span></div>
   <div class="sp"></div>
+  <button class="ghost snd hofb" id="hofbtn" type="button" aria-label="Hall of Fame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a4 4 0 0 1-3 4M7 5H4v2a4 4 0 0 0 3 4"/></svg></button>
   <button class="ghost snd" id="settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -478,7 +527,7 @@ function howHTML() {
   <p><b>Pedigree</b>: All-Star selections, All-NBA (1st, 2nd and 3rd team), All-Defense (1st and 2nd team), MVPs, Finals MVPs, DPOYs and rings earned during that run with that team, so 90s Dirk has none and 2010s Dirk has his ring and Finals MVP. Rings count fully for stars but only about 10% for role players.</p>
   <p><b>Chemistry</b>: it's about fit, not star count, and it was tested against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters: almost every real team has a decent passer and shot-blocker, so you're only penalised when your five are thinner than nearly any real team, and an elite one earns a modest bonus. Spacing comes from shooters. Perimeter defence is graded by defensive box plus/minus: stoppers earn a bonus, average guards and wings cost nothing. Your sixth man covers part of whatever the starters lack. Stars coexist when they can play off the ball: a lineup only clashes with several ball-dominant scorers who can't shoot. Glue guys (low usage, team much better with them on the floor), leaders (multiple-time All-Stars on 60%+ winning teams) and closers (Finals MVP or Clutch Player of the Year) help, and real teammates get a bonus only if they actually played together.</p>
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
-  <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
+  <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes, less for a single lockout- or COVID-shortened season), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
 }
 function powerBarHTML() {
   const L = lineup(), filled = Object.keys(L).length;
@@ -511,14 +560,142 @@ function renderResult() {
         ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
       <div><h2 class="h">Chemistry report</h2><ul class="chem">${R.notes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul></div>
     </div>
-    <div class="actions"><button class="cta" id="again" type="button">Draft again</button><button class="ghost" id="resim" type="button">Replay the season</button><button class="ghost" id="share" type="button">Copy result</button></div>
+    <div class="actions"><button class="cta" id="again" type="button">Draft again</button><button class="cta alt" id="gauntlet" type="button">Play the Gauntlet</button>${saveBtn()}<button class="ghost" id="resim" type="button">Replay the season</button><button class="ghost" id="share" type="button">Copy result</button></div>
+    ${S.result.gt ? `<p class="po">Gauntlet: <b>${esc(gtTag(S.result.gt))}</b></p>` : ""}
     <div id="sharebox"></div>
   </section>${howHTML()}`;
 }
 function render() {
-  S.phase === "result" ? renderResult() : renderDraft();
+  S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
   placeStrips();
   if (document.getElementById("setbox")) showSettings();
+}
+
+
+/* ---------- Hall of Fame: finished teams you want to keep ---------- */
+const hofList = () => load("dd-hof") || [];
+const hofSave = list => store("dd-hof", list.slice(0, 60));
+const inHof = id => id != null && hofList().some(e => e.id === id);
+const poShort = sea => sea.playoffs ? (sea.playoffs.champion ? "Won the title" : `Lost in the ${sea.playoffs.rounds[sea.playoffs.rounds.length - 1].name.toLowerCase()}`) : "Missed the playoffs";
+const snapPlayer = (s, p) => ({ s, name: p.name, sub: `${tname(p.team, p.era)} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)}`,
+  st: STATS.map(([k]) => f1(p[k])).join(" / "), ovr: +p.ovr.toFixed(1), ref: [p.pid, p.team, p.era, p.isPrime ? p.season : 0] });
+function hofEntry() {
+  const L = lineup(), R = S.result.rating, sea = S.result.season, g = DD.grade(sea.wins);
+  return { id: S.result.id, at: Date.now(), name: "", w: sea.wins, l: sea.losses, g: g.g, label: g.label, po: poShort(sea),
+    champ: !!(sea.playoffs && sea.playoffs.champion), power: +R.power.toFixed(1), notes: R.notes.map(n => [n.v, n.label]),
+    players: C.slots.map(s => snapPlayer(s, L[s])), gt: S.result.gt || null };
+}
+const saveBtn = () => inHof(S.result.id) ? `<button class="ghost saved" id="save" type="button" aria-pressed="true">★ In Hall of Fame</button>`
+  : `<button class="ghost" id="save" type="button" aria-pressed="false">☆ Save to Hall of Fame</button>`;
+function fromRefs(players) {                     // rebuild a saved lineup from the current data
+  const ids = {};
+  for (const x of players) {
+    const [pid, t, e, season] = x.ref;
+    const p = P.find(q => q.pid === pid && q.team === t && q.era === e && (season ? q.isPrime && q.season === season : !q.isPrime));
+    if (!p) return null; ids[x.s] = p.id;
+  }
+  return ids;
+}
+function showHof() {
+  const list = hofList(), gb = load("dd-gbest");
+  const d = ts => new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" id="hofbox" role="dialog" aria-modal="true" aria-labelledby="ht">
+    <h3 id="ht">Hall of Fame</h3>
+    <p>${list.length ? `${list.length} saved team${list.length > 1 ? "s" : ""}, newest first. Tap one to see it, name it, or send it through the Gauntlet.` : "No saved teams yet. Finish a draft and tap <b>Save to Hall of Fame</b> on the results screen."}</p>
+    ${gb ? `<p>Best Gauntlet run: <b>${esc(gtTag(gb))}</b></p>` : ""}
+    <div class="hof">${list.map(e => `<details>
+      <summary><span class="hr">${e.w}<span class="d">-</span>${e.l}</span><span class="ht"><span id="hn-${e.id}">${esc(e.name || e.players.slice(0, 5).map(p => last(p.name)).join(", "))}</span>
+        <small>${e.g} ${esc(e.label)} · ${esc(e.po)} · ${d(e.at)}</small>
+        ${e.champ ? `<span class="tag gold">Champions</span>` : ""}${e.gt ? `<span class="tag pur">${esc(gtTag(e.gt))}</span>` : ""}<span class="tag">Power ${f1(e.power)}</span></span></summary>
+      <input class="hofname" data-name="${e.id}" placeholder="Name this team" value="${esc(e.name || "")}" maxlength="40" aria-label="Team name">
+      <ul class="lu">${e.players.map(p => `<li><span class="ps">${p.s === "6TH" ? "6th" : p.s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(p.sub)} · ${esc(p.st)}</span></span><span class="v">${f1(p.ovr)}</span></li>`).join("")}</ul>
+      <div class="row2"><button class="cta alt" type="button" data-hofg="${e.id}">Play the Gauntlet</button><button class="ghost" type="button" data-hofdel="${e.id}">Remove</button></div>
+      <ul class="chem">${e.notes.map(([v, l]) => `<li><b class="${v > 0 ? "pos-v" : v < 0 ? "neg-v" : ""}">${v > 0 ? "+" : ""}${v}</b><span>${esc(l)}</span></li>`).join("")}</ul>
+    </details>`).join("")}</div>
+    <button class="cta" data-act="close" type="button" style="margin-top:14px">Done</button></div></div>`;
+}
+
+/* ---------- The Gauntlet: five best-of-seven series against all-time teams ---------- */
+const OPPS = () => DD.opponents(P);
+const oppById = id => OPPS().find(o => o.id === id);
+const RUNGS = DD.GAUNTLET.map(x => x.name), RSHORT = ["Round 1", "Round 2", "Conf. finals", "Finals", "Legends"];
+function oname(o) {
+  if (o.kind === "usa") return o.name;
+  if (o.kind === "decade") return `${era(o.era)} All-Stars`;
+  if (o.kind === "all-time") return `${TEAMS[o.team] || o.team} All-Time`;
+  return `${era(o.era)} ${tname(o.team, o.era)}`;
+}
+function olabel(o) {
+  if (o.kind === "usa") return `USA '${o.name.slice(2, 4)}`;
+  if (o.kind === "decade") return `${era(o.era)} STARS`;
+  if (o.kind === "all-time") return `${o.team} ALL-TIME`;
+  return `${code(o.team, o.era)} ${era(o.era)}`;
+}
+const gtLineup = () => { const L = {}; for (const s of C.slots) L[s] = P[S.gt.ids[s]]; return L; };
+const gtTag = g => g.champ ? "Gauntlet champions" : `cleared ${g.cleared} of 5, out in the ${RUNGS[g.cleared].toLowerCase()}`;
+function gtStart(ids, src) {
+  const L = {}; for (const s of C.slots) L[s] = P[ids[s]];
+  S.gt = { ids, src, from: S.phase === "gauntlet" ? (S.gt && S.gt.from) || "result" : S.phase, power: DD.rate(L).power, rung: 0, opp: null, series: null, odds: null, hist: [], done: false, champ: false };
+  S.phase = "gauntlet"; S.mode = null;
+}
+function seriesOdds(me, them) {                  // quick simulation with a fixed seed, so the number doesn't jump around
+  const rr = DD.rng(4242); let w = 0; for (let i = 0; i < 600; i++) if (DD.series(me, them, rr).won) w++;
+  return Math.round(w / 6);
+}
+function gtFinish() {
+  const g = S.gt, sum = { cleared: g.champ ? 5 : g.rung, champ: g.champ, at: Date.now() };
+  const best = load("dd-gbest"); if (!best || sum.cleared > best.cleared) store("dd-gbest", sum);
+  if (S.result && S.result.id === g.src && (!S.result.gt || sum.cleared >= S.result.gt.cleared)) S.result.gt = sum;
+  const list = hofList(), e = list.find(x => x.id === g.src);
+  if (e && (!e.gt || sum.cleared >= e.gt.cleared)) { e.gt = sum; hofSave(list); }
+}
+function sideHTML(title, L, power, extra) {
+  return `<div class="side"><h3>${esc(title)}</h3><p class="pw">Power <b>${f1(power)}</b>${extra || ""}</p><ol>${C.slots.map(s => { const p = L[s]; return p ? `<li><span>${s === "6TH" ? "6th" : s}</span><span>${esc(p.name)}<small>${esc(where(p))}</small></span></li>` : ""; }).join("")}</ol></div>`;
+}
+function oppStrip(o) {
+  if (!o) return `<b></b><b class="q">?</b><b></b>`;
+  const pool = DD.gauntletPool(P, S.gt.rung), i = Math.max(0, pool.indexOf(o)), n = pool.length;
+  return [pool[(i - 1 + n) % n], o, pool[(i + 1) % n]].map(x => `<b>${esc(olabel(x))}</b>`).join("");
+}
+function renderGauntlet() {
+  const g = S.gt, me = gtLineup(), opp = g.opp ? oppById(g.opp) : null, se = g.series;
+  const lostAt = g.done && !g.champ ? g.rung : -1;
+  app.innerHTML = `<section class="gt">
+    <h1>THE GAUNTLET</h1>
+    <p class="sub">Five best-of-seven series against history's best teams. Lose once and the run is over.</p>
+    <ol class="ladder">${RUNGS.map((n, i) => `<li class="${g.champ || i < g.rung || (i === g.rung && se && se.won) ? "ok" : i === lostAt ? "x" : i === g.rung ? "on" : ""}">${RSHORT[i]}</li>`).join("")}</ol>
+    <div class="reel opp"><small>${esc(RUNGS[g.rung].toUpperCase())} OPPONENT</small><div class="window"><div class="reelstrip" id="sOpp">${oppStrip(opp)}</div><div class="shade"></div></div></div>
+    ${opp ? "" : `<button class="spinbig" id="gspin" type="button" style="max-width:420px;margin:0 auto 16px">SPIN</button>`}
+    <div class="vs">
+      ${sideHTML("Your team", me, g.power)}
+      <div class="mid">VS</div>
+      ${opp ? sideHTML(oname(opp), opp.L, opp.power, g.odds != null ? ` · your series odds <b>${g.odds}%</b>` : "") : `<div class="side"><h3>???</h3><p class="pw">Spin to draw your ${esc(RUNGS[g.rung].toLowerCase())} opponent.</p></div>`}
+    </div>
+    ${opp && !se ? `<div class="actions"><button class="cta" id="gplay" type="button">Play the series</button><button class="ghost" id="gback" type="button">Quit the run</button></div>` : ""}
+    ${se ? `<ul class="games">${se.games.map((x, i) => `<li class="${x.won ? "w" : "l"}" style="animation-delay:${g.fresh ? i * 0.45 : 0}s"><small>Game ${i + 1}</small><b>${x.won ? "W" : "L"}</b><span>${x.us}-${x.them}</span><small>${x.home ? "home" : "away"}</small></li>`).join("")}</ul>
+      <div style="animation:gin .4s both;animation-delay:${g.fresh ? se.games.length * 0.45 : 0}s">
+      <p class="verdict ${g.champ ? "g" : se.won ? "w" : "l"}">${g.champ ? "GAUNTLET CHAMPIONS" : se.won ? `WON ${se.w}-${se.l}` : `LOST ${se.w}-${se.l}`}</p>
+      <p class="sub">${g.champ ? `You beat ${esc(oname(opp))} to finish all five rounds.` : se.won ? `${esc(oname(opp))} are out. On to the ${esc(RUNGS[g.rung + 1].toLowerCase())}.` : `${esc(oname(opp))} end your run in the ${esc(RUNGS[g.rung].toLowerCase())}.`}</p>
+      <div class="actions">${se.won && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}</div></div>` : ""}
+  </section>`;
+  g.fresh = false;
+}
+function animateOpp(target, done) {
+  const el = document.getElementById("sOpp");
+  if (reduced || !el) { SFX.clunk(); SFX.ding(); done(); return; }
+  spinning = true; document.querySelectorAll("#gspin").forEach(b => b.disabled = true);
+  const pool = DD.gauntletPool(P, S.gt.rung), n = pool.length, steps = 22 + Math.floor(Math.random() * 6);
+  const seq = []; for (let k = 0; k < steps + 2; k++) seq.push(pool[Math.floor(Math.random() * n)]);
+  seq[steps] = target; seq[steps + 1] = pool[(pool.indexOf(target) + 1) % n];
+  el.innerHTML = seq.map(x => `<b>${esc(olabel(x))}</b>`).join("");
+  const ih = el.firstElementChild.offsetHeight, off = (el.parentElement.clientHeight - ih) / 2;
+  const from = off, to = off - steps * ih; el.style.transform = `translateY(${to}px)`;
+  SFX.lever(); let lastI = 0;
+  const loop = () => { if (!spinning) return; const y = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+    const i = Math.floor((from - y) / ih + 0.5); if (i !== lastI) { lastI = i; SFX.tick("team"); } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  el.animate([{ transform: `translateY(${from}px)`, easing: "cubic-bezier(.3,.05,.2,1)" }, { transform: `translateY(${to - ih * 0.18}px)`, offset: 0.9, easing: "ease-in-out" }, { transform: `translateY(${to}px)` }],
+    { duration: 2000 }).finished.catch(() => {}).then(() => { spinning = false; SFX.clunk(); SFX.ding(); done(); });
 }
 
 /* ---------- actions ---------- */
@@ -592,7 +769,7 @@ function place(slot) {
 }
 function finish() {
   const L = lineup(), rating = DD.rate(L), season = DD.season(rating.power, r);
-  S.result = { rating, season }; S.phase = "result"; S.mode = null;
+  S.result = { id: Date.now(), rating, season }; S.phase = "result"; S.mode = null;
   setTimeout(() => SFX.result(season.wins), 250);
   const b = load("dd-best"); if (!b || season.wins > b.w) store("dd-best", { w: season.wins });
 }
@@ -608,6 +785,7 @@ function showSettings() {
     <div class="set">
       <button type="button" id="sound" aria-pressed="${SFX.on}"><span>Sound</span><b class="snd">${ICON_SND(SFX.on)}&nbsp;${SFX.on ? "On" : "Off"}</b></button>
       <button type="button" id="details" aria-pressed="${view === "detailed"}"><span>Show advanced stats and roles</span><b>${view === "detailed" ? "On" : "Off"}</b></button>
+      <button type="button" id="openhof"><span>Hall of Fame (saved teams)</span><b>›</b></button>
       <button type="button" data-act="info"><span>How power-ups work</span><b>›</b></button>
       <button type="button" id="restart"><span>Start a new draft</span><b>›</b></button>
     </div>
@@ -629,6 +807,40 @@ document.body.addEventListener("click", e => {
   if (act === "close") { if (e.target === b || b.tagName === "BUTTON") document.getElementById("modal").innerHTML = ""; return; }
   if (act === "info") { showInfo(); return; }
   if (b.id === "settings") { showSettings(); return; }
+  if (b.id === "hofbtn" || b.id === "openhof") { showHof(); return; }
+  if (b.dataset.hofdel) {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to remove"; return; }
+    hofSave(hofList().filter(e => e.id !== +b.dataset.hofdel)); SFX.whoosh(); showHof(); if (S.phase !== "draft") render(); return;
+  }
+  if (b.dataset.hofg) {
+    const e = hofList().find(x => x.id === +b.dataset.hofg), ids = e && fromRefs(e.players);
+    if (!ids) { toast("This team uses player cards from an older version of the game."); return; }
+    document.getElementById("modal").innerHTML = ""; gtStart(ids, e.id); SFX.power("double"); render(); window.scrollTo({ top: 0 }); return;
+  }
+  if (b.id === "save") {
+    let list = hofList();
+    if (inHof(S.result.id)) { list = list.filter(e => e.id !== S.result.id); SFX.unpop(); toast("Removed from the Hall of Fame"); }
+    else { list.unshift(hofEntry()); SFX.ding(); buzz(20, 2); toast(list.length > 60 ? "Saved. Your oldest saved team made room." : "Saved to the Hall of Fame"); }
+    hofSave(list); render(); return;
+  }
+  if (b.id === "gauntlet") { gtStart({ ...S.ids }, S.result.id); SFX.power("double"); buzz(15); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "gspin") {
+    const pool = DD.gauntletPool(P, S.gt.rung), o = pool[Math.floor(r() * pool.length)]; buzz(15);
+    animateOpp(o, () => { S.gt.opp = o.id; S.gt.odds = seriesOdds(S.gt.power, o.power); render(); }); return;
+  }
+  if (b.id === "gplay") {
+    const g = S.gt, o = oppById(g.opp), se = DD.series(g.power, o.power, r);
+    g.series = se; g.fresh = true;
+    if (!se.won) g.done = true; else if (g.rung === RUNGS.length - 1) { g.done = true; g.champ = true; }
+    if (g.done) gtFinish();
+    render(); buzz(10);
+    if (!reduced) se.games.forEach((x, i) => setTimeout(() => { x.won ? SFX.pop() : SFX.unpop(); }, i * 450 + 150));
+    setTimeout(() => SFX.result(g.champ ? 82 : se.won ? 60 : 20), reduced ? 0 : se.games.length * 450 + 200);
+    return;
+  }
+  if (b.id === "gnext") { const g = S.gt; g.hist.push({ opp: g.opp, w: g.series.w, l: g.series.l }); g.rung++; g.opp = null; g.series = null; g.odds = null; render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
+  if (b.id === "gagain") { gtStart(S.gt.ids, S.gt.src); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "gback") { S.phase = S.gt.from === "result" && S.result ? "result" : "draft"; S.gt = null; render(); window.scrollTo({ top: 0 }); return; }
   if (act === "cancel") { if (S.mode === "double" && S.quota === 2) S.quota = 1; S.mode = null; S.sel = null; S.selPrime = false; render(); return; }
   if (act === "unsel") { S.sel = null; S.selPrime = false; S.move = null; render(); return; }
   if (act === "court") { S.showCourt = !S.showCourt; render(); return; }
@@ -679,17 +891,24 @@ document.body.addEventListener("click", e => {
   if (b.id === "again" || b.id === "restart") { document.getElementById("modal").innerHTML = ""; S = fresh(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
   if (b.id === "details") { view = view === "detailed" ? "simple" : "detailed"; store("dd-view", view); S.sort = null; render(); return; }
-  if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
+  if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null; SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
   if (b.id === "share") { const t = shareText(); const show = () => { document.getElementById("sharebox").innerHTML = `<textarea readonly aria-label="Result text">${esc(t)}</textarea>`; };
     try { navigator.clipboard.writeText(t).then(() => toast("Result copied"), show); } catch (err) { show(); } }
 });
 document.addEventListener("pointerdown", () => SFX.ready(), { once: true });
+document.addEventListener("change", e => {
+  if (!e.target.dataset || !e.target.dataset.name) return;
+  const list = hofList(), x = list.find(q => q.id === +e.target.dataset.name);
+  if (x) { x.name = e.target.value.trim().slice(0, 40); hofSave(list); toast("Name saved");
+    const t = document.getElementById("hn-" + x.id); if (t) t.textContent = x.name || x.players.slice(0, 5).map(p => last(p.name)).join(", "); }
+});
 app.addEventListener("input", e => { if (e.target.id === "q") { S.q = e.target.value; renderList(); } });
 app.addEventListener("change", e => { if (e.target.id === "sort") { S.sort = e.target.value; renderList(); } });
 
 function start(data) {
   S = data && data.S && data.S.v === P.length ? data.S : null;
   if (!S) { S = load("dd-state"); if (!S || S.v !== P.length || !S.pu || (S.phase === "result" && !S.result)) S = fresh(); }
+  if (S.phase === "gauntlet" && (!S.gt || C.slots.some(k => !P[S.gt.ids[k]]))) { S.phase = S.result ? "result" : "draft"; S.gt = null; }
   render();
 }
 setInterval(() => S && store("dd-state", S), 2000);

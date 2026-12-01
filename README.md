@@ -9,6 +9,10 @@ Draft an all-time basketball team one spin at a time. Unlike a pure-stats draft 
 
 Each round you **spin** for a franchise and a decade, with **3 team respins and 3 era respins for the whole draft**. Tap a player, then tap his spot on the court; tap a player already on the court to move him or swap him with a teammate. Positions come from data: the positions a player was listed at, real time-at-position from play-by-play (1996-97 on), and his career position label (G, F, C, G-F, F-C) for older eras. Every player covers at least two spots. Draft PG, SG, SF, PF, C and a sixth man, then play an 82-game season and the playoffs.
 
+**Hall of Fame**: on the results screen, tap *Save to Hall of Fame* to keep a team you want to remember (up to 60, stored on your device). Open them from the trophy button: name a team, see its lineup and chemistry, or send it back through the Gauntlet.
+
+**The Gauntlet**: after a draft, spin for an opponent and play a best-of-seven series. Five rounds, each harder than the last: the best lineups of real franchise-decades (round 1 and 2), franchise All-Time teams and Team USA (1992 Dream Team, 2004, 2008 Redeem Team, 2012), and finally the decade All-Star teams. Lose once and the run is over.
+
 **Power-ups** (each once per game): **Double pick** (two players from one spin), **Trade** (send a player on the court away to reopen his spot) and **Prime** (upgrade a player to his best single season, with the accolades of that decade with that team). Open **Settings** (the gear) for sound, **advanced stats on/off**, the scoring guide and a new draft. Advanced stats switch between just PPG/RPG/APG/SPG/BPG and the full view with value, WS/48, BPM, accolades and roles.
 
 ## Play it on your phone like an app
@@ -22,7 +26,7 @@ It opens full screen with its own icon and keeps working offline after the first
 
 ## Customise
 
-- `players.js`: generated, don't edit by hand. It holds every player with 2,000+ minutes for a franchise in a decade from 1960-61 to 2025-26 (about 4,500 entries).
+- `players.js`: generated, don't edit by hand. It holds every player with 2,000+ minutes (scaled down for shortened seasons) for a franchise in a decade from 1960-61 to 2025-26 (about 4,500 entries).
 - `tools/build_players.py`: rebuilds `players.js` from the Kaggle dataset [NBA Stats (1947-present)](https://www.kaggle.com/datasets/sumitrodatta/nba-aba-baa-stats) (scraped from Basketball-Reference). Download it, unzip, then run
   `python3 tools/build_players.py path/to/unzipped_folder players.js` (needs `pandas`). Each June, add the new champion and Finals MVP to the `CHAMPS` and `FINALS` lists at the top of the script, and move `LAST` forward a season.
 - `tools/hand_tags.json`: extra glue guy, clutch and leader tags on top of the ones derived from data. Add names here, then rebuild.

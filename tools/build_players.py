@@ -125,6 +125,7 @@ fm = pd.DataFrame([(ids_by_name[n], s) for s, n in FINALS.items() if n in ids_by
 FMVP = tally(fm)
 CLUTCH = tally(win[win.award == "nba clutch_poy"])
 # Team record each season, for the derived Leader tag (franchise, season) -> win %
+TG = {(f, int(x)): int(w + l) for f, x, w, l in zip(tt.fr, tt.season, tt.w, tt.l) if pd.notna(w)}   # team games played
 REC = {(f, int(x)): w / (w + l) for f, x, w, l in zip(tt.fr, tt.season, tt.w, tt.l) if pd.notna(w) and w + l > 0}
 
 def wavg(v, w):
@@ -255,7 +256,10 @@ def season_talent(x):
 rows = []
 for (pid, fr, era), g in df.groupby(["player_id", "fr", "era"]):
     share = min(1.0, SEASONS.get((fr, int(era)), 10) / 3)      # e.g. 1989-90 Magic: one season -> a third of the cutoff
-    if g.g.sum() < MIN_G * share or g.mp.sum() < MIN_MP * share: continue
+    # Shortened seasons (1998-99 lockout, 2011-12, 2019-20 COVID, 2020-21): the games bar is 70% of the games his
+    # team actually played in his seasons there, and the minutes bar shrinks with season length, if that's lower.
+    tg = sum(TG.get((fr, int(x)), 82) for x in set(g.season))
+    if g.g.sum() < min(MIN_G * share, 0.7 * tg) or g.mp.sum() < min(MIN_MP * share, MIN_MP * tg / 82): continue
     rows.append(make_row(pid, fr, era, g))
 
 # Prime: each kept player's best single season (40+ games, 1,200+ minutes for one team),

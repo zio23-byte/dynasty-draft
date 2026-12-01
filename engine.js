@@ -160,6 +160,88 @@
     return { talent, pedigree, chem: chem.total, notes: chem.notes, power: talent + pedigree + chem.total };
   }
 
+  /* ---------- Gauntlet: opponents and best-of-7 series ---------- */
+  const USA = {
+    "1992 Dream Team": [["Magic Johnson","LAL",1990],["Michael Jordan","CHI",1990],["Larry Bird","BOS",1990],["Charles Barkley","PHI",1990],
+      ["Karl Malone","UTA",1990],["Patrick Ewing","NYK",1990],["David Robinson","SAS",1990],["Scottie Pippen","CHI",1990],
+      ["Clyde Drexler","POR",1990],["John Stockton","UTA",1990],["Chris Mullin","GSW",1990],["Christian Laettner","MIN",1990]],
+    "2004 Team USA": [["Allen Iverson","PHI",2000],["Tim Duncan","SAS",2000],["Stephon Marbury","NYK",2000],["LeBron James","CLE",2000],
+      ["Dwyane Wade","MIA",2000],["Carmelo Anthony","DEN",2000],["Lamar Odom","MIA",2000],["Amar'e Stoudemire","PHX",2000],
+      ["Shawn Marion","PHX",2000],["Carlos Boozer","UTA",2000],["Richard Jefferson","BKN",2000],["Emeka Okafor","CHA",2000]],
+    "2008 Redeem Team": [["Jason Kidd","BKN",2000],["Kobe Bryant","LAL",2000],["LeBron James","CLE",2000],["Dwyane Wade","MIA",2000],
+      ["Chris Paul","NOP",2000],["Carmelo Anthony","DEN",2000],["Dwight Howard","ORL",2000],["Chris Bosh","TOR",2000],
+      ["Deron Williams","UTA",2000],["Michael Redd","MIL",2000],["Tayshaun Prince","DET",2000],["Carlos Boozer","UTA",2000]],
+    "2012 Team USA": [["LeBron James","MIA",2010],["Kevin Durant","OKC",2010],["Kobe Bryant","LAL",2010],["Chris Paul","LAC",2010],
+      ["Carmelo Anthony","NYK",2010],["Russell Westbrook","OKC",2010],["James Harden","OKC",2010],["Tyson Chandler","NYK",2010],
+      ["Kevin Love","MIN",2010],["Deron Williams","BKN",2010],["Andre Iguodala","PHI",2010],["Anthony Davis","NOP",2010]]
+  };
+  // Best lineup from a group: top players by value, filled into PG-C where they can play, best of the rest as 6th man
+  function bestLineup(cands) {
+    const srt = [...cands].sort((a, b) => b.ovr - a.ovr), slots = CONFIG.slots.slice(0, 5);
+    const top = [...new Set([...srt.slice(0, 9), ...slots.flatMap(s => srt.filter(p => p.pos.includes(s)).slice(0, 2))])];
+    // Shortlist the strongest lineups by player value, then keep the one with the best chemistry-included power
+    const found = [], used = new Set(), cur = {};
+    (function go(i, v) {
+      if (i === 5) { found.push([v, { ...cur }]); return; }
+      for (const p of top) if (!used.has(p.pid) && p.pos.includes(slots[i])) {
+        used.add(p.pid); cur[slots[i]] = p; go(i + 1, v + p.ovr); used.delete(p.pid); delete cur[slots[i]];
+      }
+    })(0, 0);
+    if (!found.length) return null;
+    found.sort((a, b) => b[0] - a[0]);
+    let best = null, bestP = -Infinity; const seen = new Set();
+    for (const [, L] of found) {
+      const key = slots.map(s => L[s].pid).sort().join();
+      if (seen.has(key) && seen.size >= 1) continue;     // same five in another arrangement: chemistry barely changes
+      seen.add(key); if (seen.size > 25) break;
+      const taken = new Set(slots.map(s => L[s].pid));
+      const six = srt.find(p => !taken.has(p.pid)); if (six) L["6TH"] = six;
+      const pw = rate(L).power; if (pw > bestP) { bestP = pw; best = L; }
+    }
+    return best;
+  }
+  // One card per player (his best) so an all-time team can't field two Jordans
+  const uniq = ps => { const m = new Map(); for (const p of ps) if (!p.isPrime && (!m.has(p.pid) || m.get(p.pid).ovr < p.ovr)) m.set(p.pid, p); return [...m.values()]; };
+  let OPP = null;
+  function opponents(players) {
+    if (OPP) return OPP;
+    const out = [], byTE = new Map(), byT = new Map(), byE = new Map();
+    for (const p of players) { if (p.isPrime) continue;
+      const k = p.team + "|" + p.era;
+      (byTE.get(k) || byTE.set(k, []).get(k)).push(p);
+      (byT.get(p.team) || byT.set(p.team, []).get(p.team)).push(p);
+      (byE.get(p.era) || byE.set(p.era, []).get(p.era)).push(p); }
+    const push = (o, ps) => { const L = bestLineup(ps); if (L && Object.keys(L).length === 6) out.push({ ...o, L, power: rate(L).power }); };
+    for (const [k, ps] of byTE) { const [t, e] = k.split("|"); push({ id: "fd:" + k, kind: "team-decade", team: t, era: +e }, ps); }
+    for (const [t, ps] of byT) push({ id: "fa:" + t, kind: "all-time", team: t }, uniq(ps));
+    for (const [e, ps] of byE) push({ id: "da:" + e, kind: "decade", era: e }, uniq(ps));
+    const find = (n, t, e) => players.find(p => !p.isPrime && p.name === n && p.team === t && p.era === e);
+    for (const [name, list] of Object.entries(USA)) push({ id: "usa:" + name, kind: "usa", name }, list.map(x => find(...x)).filter(Boolean));
+    out.sort((a, b) => a.power - b.power);
+    return (OPP = out);
+  }
+  const big = o => o.filter(x => x.kind !== "team-decade");          // all-time, decade All-Star and Team USA sides
+  const GAUNTLET = [
+    { name: "First round", pick: o => o.filter(x => x.kind === "team-decade").slice(-160, -80) },
+    { name: "Second round", pick: o => o.filter(x => x.kind === "team-decade").slice(-80) },
+    { name: "Conference finals", pick: o => big(o).slice(6, 22) },
+    { name: "Finals", pick: o => big(o).slice(22, -5) },
+    { name: "Legends", pick: o => big(o).slice(-5) }
+  ];
+  function gauntletPool(players, rung) { return GAUNTLET[rung].pick(opponents(players)); }
+  // Best of seven. The stronger team has home court (2-2-1-1-1), worth about 2 power points.
+  function series(power, opp, r) {
+    const games = []; let w = 0, l = 0, g = 0; const home = power >= opp, HOME = [1, 1, 0, 0, 1, 0, 1];
+    while (w < 4 && l < 4) {
+      const atHome = HOME[g] === (home ? 1 : 0), d = power - opp + (atHome ? 2 : -2);
+      const won = r() < 1 / (1 + Math.exp(-d / L.k));
+      const base = Math.round(104 + 6 * gauss(r)), m = Math.max(1, Math.round(Math.abs(4 + 0.3 * Math.abs(d) + 8 * gauss(r))));
+      games.push({ won, home: atHome, us: won ? base + m : base, them: won ? base : base + m });
+      won ? w++ : l++; g++;
+    }
+    return { games, w, l, won: w === 4 };
+  }
+
   function rng(seed) { let s = (seed >>> 0) || 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
   function gauss(r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   const L = CONFIG.league;
@@ -232,6 +314,6 @@
   }
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
-                open, fits, pool, combos, spin, respinTeam, respinEra };
+                open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);
