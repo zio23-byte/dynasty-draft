@@ -248,19 +248,27 @@
      opponents and hurts against others; the total is capped so coaching tilts a series rather than decides it. */
   const S5 = ["PG", "SG", "SF", "PF", "C"], PIX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
   const ROLES = [
-    { k: "scorer", name: "Primary scorer", w: 3.0, use: 1.25 },
-    { k: "second", name: "Second option", w: 1.5, use: 1.1 },
-    { k: "fg", name: "Floor general", w: 2.5, use: 0.9 },
-    { k: "anchor", name: "Defensive anchor", w: 2.0, use: 1.0 },
-    { k: "glue", name: "Glue guy / spacer", w: 1.0, use: 0.85 },
+    { k: "scorer", name: "Primary scorer", w: 3.0, use: 1.25, side: "off" },
+    { k: "second", name: "Second option", w: 1.5, use: 1.1, side: "off" },
+    { k: "fg", name: "Floor general", w: 2.5, use: 0.9, side: "off" },
+    { k: "anchor", name: "Defensive anchor", w: 2.0, use: 1.0, side: "def" },
+    { k: "glue", name: "Glue guy / spacer", w: 1.0, use: 0.85, side: "off" },
     { k: "spark", name: "Sixth-man spark", w: 1.5, use: 1.25, bench: true, auto: true },   // always whoever is sixth man
-    { k: "leader", name: "Leader", w: 2.0, use: 1.0, stack: true }   // can also hold one other role
+    { k: "leader", name: "Leader", w: 2.0, use: 1.0, stack: true }   // stacks with anything
   ];
+  // A player can hold one offensive role, one defensive role and Leader. The one offensive double allowed is
+  // primary scorer + floor general (Luka, LeBron, Jokic, Magic), which only pays off fully for a great fit at both.
+  const COMBO = (a, b) => (a === "scorer" && b === "fg") || (a === "fg" && b === "scorer");
+  function canHold(assign, k, slot) {
+    const R = ROLES.find(x => x.k === k);
+    if (R.stack || R.auto) return true;
+    return !ROLES.some(x => x.k !== k && x.side === R.side && assign[x.k] === slot && !COMBO(k, x.k));
+  }
   const SCHEMES = { man: "Man-to-man", zone: "Zone", press: "Full-court press", switch: "Switch everything" };
   const PACES = { push: "Push the pace", half: "Half-court" };
   const COACH = 1.8;                       // weight of the game plan (scheme, matchup, pace) in power points
   const cl = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => cl(x, 0, 1);
-  const lastName = p => p.name.split(" ").slice(-1)[0];
+  const lastName = p => { const w = p.name.split(" "), sfx = /^(Jr\.?|Sr\.?|II|III|IV)$/; return w.length > 1 && sfx.test(w[w.length - 1]) ? w[w.length - 2] : w[w.length - 1]; };
   const dsc = p => (p.dbpm == null ? 0 : p.dbpm) + 0.6 * (p.adj.stl - 1) + 0.4 * (p.adj.blk - 0.8) + (has(p, "D") ? 0.8 : 0);
   function roleFit(k, p) {
     if (!p) return 0;
@@ -285,6 +293,11 @@
       const f = roleFit(R.k, L[s]), x = R.w * (f - 0.4) * 0.5;
       v += x; notes.push({ v: Math.round(x * 10) / 10, label: `${R.name}: ${lastName(L[s])} (${fitLabel(f).toLowerCase()})` });
     }
+    if (assign.scorer && assign.scorer === assign.fg && L[assign.scorer]) {
+      const p = L[assign.scorer], both = Math.min(roleFit("scorer", p), roleFit("fg", p));
+      if (both < 0.7) { const x = -Math.round((0.7 - both) * 30) / 10 - 0.5; v += x; notes.push({ v: x, label: `Heavy load: ${lastName(p)} is scoring and running the offence` }); }
+      else notes.push({ v: 0, label: `${lastName(p)} carries the offence as scorer and playmaker` });
+    }
     const st = S5.map(s => L[s]).filter(Boolean);
     const alphas = st.filter(p => has(p, "A")), stoppers = alphas.filter(p => !has(p, "S") && !has(p, "R"));
     const pen = (alphas.length >= 4 ? alphas.length - 3 : 0) + (stoppers.length >= 3 ? 2 * (stoppers.length - 2) : 0);
@@ -294,13 +307,18 @@
     v = cl(v, -4, 4);
     return { v: Math.round(v * 10) / 10, notes };
   }
-  function coachRoles(L) {                         // best-fit player for each role, one role each (Leader can double up)
-    const a = {}, used = new Set();
-    for (const R of ROLES.filter(x => !x.stack && !x.auto)) {
-      const opts = (R.bench ? ["6TH"] : S5).filter(s => L[s] && !used.has(s));
+  function coachRoles(L) {                         // best-fit player for each role, within the one-offence/one-defence rule
+    const a = {};
+    for (const k of ["scorer", "fg", "anchor", "second", "glue"]) {
       let best = null, bf = 0.45;
-      for (const s of opts) { const f = roleFit(R.k, L[s]); if (f > bf) { bf = f; best = s; } }
-      if (best) { a[R.k] = best; used.add(best); }
+      for (const s of S5) {
+        if (!L[s] || !canHold(a, k, s)) continue;
+        if (k === "fg" && a.scorer === s && !(roleFit("scorer", L[s]) >= 0.7 && roleFit("fg", L[s]) >= 0.7)) continue;
+        const held = Object.values(a).filter(x => x === s).length;
+        const f = roleFit(k, L[s]) - (k === "fg" && a.scorer === s ? 0.15 : 0) - 0.08 * held;   // spread jobs out when fits are close
+        if (f > bf) { bf = f; best = s; }
+      }
+      if (best) a[k] = best;
     }
     let ls = null, lf = 0.45; for (const s of CONFIG.slots) if (L[s]) { const f = roleFit("leader", L[s]); if (f > lf) { lf = f; ls = s; } }
     if (ls) a.leader = ls;
@@ -329,12 +347,27 @@
   const PROF = new WeakMap();
   const prof = L => { let p = PROF.get(L); if (!p) { p = profile(L); PROF.set(L, p); } return p; };
   // Playing someone out of position (allowed in the game plan) costs power: one spot over a little, further a lot
+  // How well a player covers what a position asks for, 0-1: passing at PG, shooting and scoring at SG,
+  // two-way wing play at SF, rebounding and toughness at PF, rebounding and rim protection at C
+  function posSkill(p, s) {
+    const S = has(p, "S") ? 1 : 0, D = has(p, "D") ? 1 : 0;
+    switch (s) {
+      case "PG": return c01((p.adj.ast - 5) / 4 + (has(p, "P") ? 0.2 : 0));
+      case "SG": return c01(0.4 * S + (p.adj.pts - 14) / 16 + 0.2 * D);
+      case "SF": return c01(0.3 * Math.max(S, D) + (p.adj.pts - 14) / 16 + (p.adj.reb - 5) / 10);
+      case "PF": return c01((p.adj.reb - 7) / 5 + 0.3 * (has(p, "B") || has(p, "R") ? 1 : 0));
+      case "C": return c01(0.5 * (p.adj.reb - 9) / 4 + 0.5 * (p.adj.blk - 1) / 1.5 + 0.3 * (has(p, "R") ? 1 : 0));
+    }
+    return 0;
+  }
+  // Out of position costs 1.5 (one spot over) or 3.5 (further), reduced by up to 75% if he has that position's skills
   function outOfPosition(L) {
     const notes = []; let v = 0;
     for (const s of S5) { const p = L[s]; if (!p || p.pos.includes(s)) continue;
-      const gap = Math.min(...p.pos.map(x => Math.abs(PIX[x] - PIX[s]))), x = gap >= 2 ? -3.5 : -1.5;
-      v += x; notes.push({ v: x, label: `${lastName(p)} out of position at ${s}` }); }
-    return { v, notes };
+      const gap = Math.min(...p.pos.map(x => Math.abs(PIX[x] - PIX[s]))), sk = posSkill(p, s);
+      const x = -Math.round((gap >= 2 ? 3.5 : 1.5) * (1 - 0.75 * sk) * 10) / 10;
+      v += x; notes.push({ v: x, slot: s, label: `${lastName(p)} out of position at ${s}${sk >= 0.5 ? ` (his ${{ PG: "passing", SG: "shooting", SF: "two-way game", PF: "rebounding", C: "size and rim protection" }[s]} covers some of it)` : ""}` }); }
+    return { v: Math.round(v * 10) / 10, notes };
   }
   function posGap(a, b) { let m = 9; for (const x of a.pos) for (const y of b.pos) m = Math.min(m, Math.abs(PIX[x] - PIX[y])); return m; }
   // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
@@ -402,24 +435,26 @@
     return game;
   }
   function boxScore(myL, plan, oppPlan, oppL, pts, r) {
-    const asg = withAuto(myL, plan.assign), roleOf = {}; for (const R of ROLES) if (asg[R.k] && !R.stack) roleOf[asg[R.k]] = R;
+    const asg = withAuto(myL, plan.assign), roleOf = {};
+    for (const R of ROLES) if (asg[R.k] && !R.stack) (roleOf[asg[R.k]] = roleOf[asg[R.k]] || []).push(R);
+    const useOf = s => (roleOf[s] || []).reduce((m, R) => m * R.use, 1), isR = (s, k) => (roleOf[s] || []).some(R => R.k === k);
     const lines = [], my = prof(myL), guard = {};
     const mm = { man: 1, press: 0.7 }[oppPlan.def] || 0;
     if (mm && oppPlan.match) for (const s of S5) if (oppL[s]) guard[oppPlan.match[s]] = oppL[s];
     for (const s of CONFIG.slots) {
       const p = myL[s]; if (!p) continue;
       const R = roleOf[s], bench = s === "6TH";
-      let w = Math.max(2, p.adj.pts) * (R ? R.use : 1) * (bench ? 0.55 : 1) * Math.exp(0.28 * gauss(r));
+      let w = Math.max(2, p.adj.pts) * useOf(s) * (bench ? 0.55 : 1) * Math.exp(0.28 * gauss(r));
       const D = guard[s]; if (D) w *= cl(1 - mm * (0.05 * dsc(D) - (posGap(D, p) >= 2 ? 0.12 : 0)), 0.72, 1.18);
       if (oppPlan.def === "zone") w *= has(p, "S") ? (my.shooters >= 3 ? 1.1 : 1.04) : (p.pos.includes("C") ? 0.9 : 1);
       lines.push({ s, p, w });
     }
     const tw = lines.reduce((a, x) => a + x.w, 0);
     return lines.map(({ s, p, w }) => {
-      const R = roleOf[s], bench = s === "6TH";
+      const bench = s === "6TH";
       return { s, name: p.name, pts: Math.round(pts * w / tw),
         reb: Math.max(0, Math.round(p.adj.reb * (bench ? 0.6 : 1) * Math.exp(0.3 * gauss(r)))),
-        ast: Math.max(0, Math.round(p.adj.ast * (bench ? 0.6 : 1) * (R && R.k === "fg" ? 1.25 : R && R.k === "scorer" ? 0.9 : 1) * Math.exp(0.3 * gauss(r)))) };
+        ast: Math.max(0, Math.round(p.adj.ast * (bench ? 0.6 : 1) * (isR(s, "fg") ? 1.25 : isR(s, "scorer") ? 0.9 : 1) * Math.exp(0.3 * gauss(r)))) };
     }).sort((a, b) => b.pts - a.pts);
   }
   function reason(game, me, op, em, eo) {
@@ -561,6 +596,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, outOfPosition, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, canHold, outOfPosition, posSkill, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);
