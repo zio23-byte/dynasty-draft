@@ -242,6 +242,224 @@
     return { games, w, l, won: w === 4 };
   }
 
+  /* ---------- Coaching ----------
+     Roles you assign (both modes) and a game plan (Gauntlet): defence scheme, one key matchup, pace.
+     These sit on top of the data roles (A, P, S, ...) and never change them. Every choice helps against some
+     opponents and hurts against others; the total is capped so coaching tilts a series rather than decides it. */
+  const S5 = ["PG", "SG", "SF", "PF", "C"], PIX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
+  const ROLES = [
+    { k: "scorer", name: "Primary scorer", w: 3.0, use: 1.25 },
+    { k: "second", name: "Second option", w: 1.5, use: 1.1 },
+    { k: "fg", name: "Floor general", w: 2.5, use: 0.9 },
+    { k: "anchor", name: "Defensive anchor", w: 2.0, use: 1.0 },
+    { k: "glue", name: "Glue guy / spacer", w: 1.0, use: 0.85 },
+    { k: "spark", name: "Sixth-man spark", w: 1.5, use: 1.25, bench: true },
+    { k: "leader", name: "Leader", w: 2.0, use: 1.0, stack: true }   // can also hold one other role
+  ];
+  const SCHEMES = { man: "Man-to-man", zone: "Zone", press: "Full-court press", switch: "Switch everything" };
+  const PACES = { push: "Push the pace", half: "Half-court" };
+  const COACH = 1.8;                       // weight of the game plan (scheme, matchup, pace) in power points
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => cl(x, 0, 1);
+  const lastName = p => p.name.split(" ").slice(-1)[0];
+  const dsc = p => (p.dbpm == null ? 0 : p.dbpm) + 0.6 * (p.adj.stl - 1) + 0.4 * (p.adj.blk - 0.8) + (has(p, "D") ? 0.8 : 0);
+  function roleFit(k, p) {
+    if (!p) return 0;
+    switch (k) {
+      case "scorer": return c01((p.adj.pts - 15) / 13 + (has(p, "A") ? 0.15 : 0));
+      case "second": return c01((p.adj.pts - 11) / 11 + (has(p, "S") ? 0.1 : 0));
+      case "fg": return c01((p.adj.ast - 3.5) / 6 + (has(p, "P") ? 0.15 : 0));
+      case "anchor": return c01((p.adj.blk - 0.6) / 2 + (p.dbpm || 0) / 4 + (has(p, "R") ? 0.2 : 0) + (has(p, "B") ? 0.1 : 0));
+      case "glue": return c01((has(p, "G") ? 0.5 : 0) + (has(p, "S") ? 0.3 : 0) + (p.adj.pts < 16 ? 0.15 : 0) + (has(p, "D") ? 0.15 : 0));
+      case "spark": return c01((p.adj.pts - 9) / 10 + (p.talent - 14) / 20);
+      case "leader": return c01((has(p, "L") ? 0.35 : 0) + Math.min(p.as, 10) / 25 + Math.min(p.fmvp, 3) * 0.1 + Math.min(p.rings, 5) * 0.04 + Math.min(p.mvp, 3) * 0.05);
+    }
+    return 0;
+  }
+  const fitLabel = f => f >= 0.7 ? "Great fit" : f >= 0.45 ? "Good fit" : f >= 0.25 ? "Stretch" : "Poor fit";
+  // Role effect in power points. Unfilled roles are neutral; a clear pecking order eases a ball-dominance clash.
+  function roleEffect(L, assign) {
+    const notes = []; let v = 0;
+    for (const R of ROLES) {
+      const s = assign && assign[R.k]; if (!s || !L[s]) continue;
+      const f = roleFit(R.k, L[s]), x = R.w * (f - 0.4) * 0.5;
+      v += x; notes.push({ v: Math.round(x * 10) / 10, label: `${R.name}: ${lastName(L[s])} (${fitLabel(f).toLowerCase()})` });
+    }
+    const st = S5.map(s => L[s]).filter(Boolean);
+    const alphas = st.filter(p => has(p, "A")), stoppers = alphas.filter(p => !has(p, "S") && !has(p, "R"));
+    const pen = (alphas.length >= 4 ? alphas.length - 3 : 0) + (stoppers.length >= 3 ? 2 * (stoppers.length - 2) : 0);
+    if (pen && assign && assign.scorer && assign.second && roleFit("scorer", L[assign.scorer]) >= 0.45 && roleFit("second", L[assign.second]) >= 0.45) {
+      const back = Math.min(2, pen / 2); v += back; notes.push({ v: back, label: "Clear pecking order eases the ball-dominance clash" });
+    }
+    v = cl(v, -4, 4);
+    return { v: Math.round(v * 10) / 10, notes };
+  }
+  function coachRoles(L) {                         // best-fit player for each role, one role each (Leader can double up)
+    const a = {}, used = new Set();
+    for (const R of ROLES.filter(x => !x.stack)) {
+      const opts = (R.bench ? ["6TH"] : S5).filter(s => L[s] && !used.has(s));
+      let best = null, bf = 0.45;
+      for (const s of opts) { const f = roleFit(R.k, L[s]); if (f > bf) { bf = f; best = s; } }
+      if (best) { a[R.k] = best; used.add(best); }
+    }
+    let ls = null, lf = 0.45; for (const s of CONFIG.slots) if (L[s]) { const f = roleFit("leader", L[s]); if (f > lf) { lf = f; ls = s; } }
+    if (ls) a.leader = ls;
+    return a;
+  }
+  function profile(L) {
+    const st = S5.map(s => L[s]).filter(Boolean), six = L["6TH"];
+    const per = st.filter(p => p.pos.some(x => x === "PG" || x === "SG" || x === "SF"));
+    const top = st.reduce((a, p) => (p.adj.pts > a.adj.pts ? p : a));
+    const bigs = st.filter(p => p.pos.includes("PF") || p.pos.includes("C"));
+    const avgD = st.reduce((a, p) => a + dsc(p), 0) / st.length;
+    return {
+      st, six, top, avgD,
+      shooters: st.filter(p => has(p, "S")).length,
+      handle: Math.max(...st.map(p => p.adj.ast)),
+      post: bigs.length ? Math.max(...bigs.map(p => p.adj.pts)) : 0,
+      hide: per.length ? per.reduce((a, p) => a + dsc(p), 0) / per.length - Math.min(...st.map(dsc)) : 0,
+      steal: per.length ? per.reduce((a, p) => a + p.adj.stl, 0) / per.length : 1,
+      stoppers: st.filter(p => has(p, "D")).length,
+      rebound: st.some(p => has(p, "B")),
+      vers: st.reduce((a, p) => a + p.pos.length, 0) / st.length,
+      trans: st.reduce((a, p) => a + p.adj.stl + 0.25 * p.adj.ast, 0) + (six ? six.talent / 12 : 0),
+      halfc: st.filter(p => has(p, "S")).length + (bigs.length ? Math.max(...bigs.map(p => p.adj.pts)) : 0) / 8 + Math.max(...st.map(p => p.adj.ast)) / 6
+    };
+  }
+  const PROF = new WeakMap();
+  const prof = L => { let p = PROF.get(L); if (!p) { p = profile(L); PROF.set(L, p); } return p; };
+  function posGap(a, b) { let m = 9; for (const x of a.pos) for (const y of b.pos) m = Math.min(m, Math.abs(PIX[x] - PIX[y])); return m; }
+  // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
+  // press = consecutive games already pressed (fatigue builds after two).
+  function planEffect(myL, plan, oppL, press, oppAssign) {
+    const me = prof(myL), op = prof(oppL), parts = {};
+    let sc = 0;
+    if (plan.def === "zone") sc = 0.6 + cl(0.6 * me.hide, 0, 1.8) - 1.7 * (op.shooters - 1.5) - (op.rebound ? 0.8 : 0);
+    else if (plan.def === "press") sc = 1.0 * me.stoppers + 3 * (me.steal - 1.15) - 0.6 * (op.handle - 6) - 0.8 - 1.1 * Math.max(0, press - 2);
+    else if (plan.def === "switch") sc = 3 * (me.vers - 1.85) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
+    parts.scheme = cl(sc, -5, 4);
+    const S = myL[plan.stop], T = oppL[plan.target];
+    let mu = 0;
+    if (S && T) {
+      const mult = { man: 1, switch: 0.6, press: 0.7, zone: 0.3 }[plan.def] || 1;
+      const threat = cl((T.adj.pts - 12) / 14, 0.2, 1.3), gap = posGap(S, T);
+      mu = mult * (0.8 * (dsc(S) - me.avgD) * threat - (gap >= 2 ? 1.5 : gap === 1 ? 0.3 : 0));
+      if (oppAssign && oppAssign.scorer === plan.target) mu *= 1.25;      // keying on their primary scorer
+    }
+    parts.match = cl(mu, -2.5, 2);
+    parts.pace = cl(plan.pace === "push" ? 0.35 * (me.trans - op.trans) : 0.4 * (me.halfc - op.halfc), -2, 2);
+    parts.roles = roleEffect(myL, plan.assign).v;
+    const v = cl(COACH * (parts.scheme + parts.match + parts.pace) + parts.roles, -8, 8);
+    return { v, parts };
+  }
+  // Coach's pick: best-fit roles, sensible matchup and pace, man-to-man. The safe default, not the optimum.
+  function coachPlan(L, oppL, prev) {
+    const me = prof(L), op = prof(oppL);
+    const target = S5.find(s => oppL[s] === op.top);
+    const plan = { assign: prev && prev.assign ? { ...prev.assign } : coachRoles(L), def: prev ? prev.def : "man", target, stop: null, pace: "half" };
+    // best on-paper defender on their top scorer; whether the size matchup works is the coach's call
+    const T = oppL[target], fitsSize = s => !T || posGap(L[s], T) <= 1;
+    const cands = S5.filter(s => L[s] && fitsSize(s)), pool = cands.length ? cands : S5.filter(s => L[s]);
+    plan.stop = pool.reduce((a, s) => (dsc(L[s]) > dsc(L[a]) ? s : a), pool[0]);
+    plan.pace = prev ? prev.pace : "half";
+    return plan;
+  }
+  // One game: returns the result, scores, box score lines and a one-line reason
+  function playGame(st, me, op, r, quick) {
+    const g = st.games.length, HOME = [1, 1, 0, 0, 1, 0, 1], atHome = HOME[g] === (st.home ? 1 : 0);
+    const em = planEffect(me.L, me.plan, op.L, me.plan.def === "press" ? st.myPress : 0, op.plan.assign);
+    const eo = planEffect(op.L, op.plan, me.L, op.plan.def === "press" ? st.opPress : 0, me.plan.assign);
+    const d = me.base + em.v - op.base - eo.v + (atHome ? 2 : -2);
+    const won = r() < 1 / (1 + Math.exp(-d / L.k));
+    st.myPress = me.plan.def === "press" ? st.myPress + 1 : 0; st.opPress = op.plan.def === "press" ? st.opPress + 1 : 0;
+    const game = { won, home: atHome, d: Math.round(d * 10) / 10 };
+    if (!quick) {
+      const base = Math.round(104 + 6 * gauss(r)), m = Math.max(1, Math.round(Math.abs(4 + 0.3 * Math.abs(d) + 8 * gauss(r))));
+      game.us = won ? base + m : base; game.them = won ? base : base + m;
+      game.box = boxScore(me.L, me.plan, op.plan, op.L, game.us, r);
+      game.obox = boxScore(op.L, op.plan, me.plan, me.L, game.them, r);
+      game.why = reason(game, me, op, em, eo);
+      game.mine = em.parts; game.theirs = eo.parts;
+    }
+    if (won) st.w++; else st.l++;
+    st.games.push(game);
+    return game;
+  }
+  function boxScore(myL, plan, oppPlan, oppL, pts, r) {
+    const roleOf = {}; for (const R of ROLES) if (plan.assign && plan.assign[R.k] && !R.stack) roleOf[plan.assign[R.k]] = R;
+    const S = oppL[oppPlan.stop], lines = [], my = prof(myL);
+    for (const s of CONFIG.slots) {
+      const p = myL[s]; if (!p) continue;
+      const R = roleOf[s], bench = s === "6TH";
+      let w = Math.max(2, p.adj.pts) * (R ? R.use : 1) * (bench ? 0.55 : 1) * Math.exp(0.28 * gauss(r));
+      if (S && s === oppPlan.target) w *= cl(1 - 0.06 * dsc(S) - (posGap(S, p) >= 2 ? -0.12 : 0), 0.7, 1.15);
+      if (oppPlan.def === "zone") w *= has(p, "S") ? (my.shooters >= 3 ? 1.1 : 1.04) : (p.pos.includes("C") ? 0.9 : 1);
+      lines.push({ s, p, w });
+    }
+    const tw = lines.reduce((a, x) => a + x.w, 0);
+    return lines.map(({ s, p, w }) => {
+      const R = roleOf[s], bench = s === "6TH";
+      return { s, name: p.name, pts: Math.round(pts * w / tw),
+        reb: Math.max(0, Math.round(p.adj.reb * (bench ? 0.6 : 1) * Math.exp(0.3 * gauss(r)))),
+        ast: Math.max(0, Math.round(p.adj.ast * (bench ? 0.6 : 1) * (R && R.k === "fg" ? 1.25 : R && R.k === "scorer" ? 0.9 : 1) * Math.exp(0.3 * gauss(r)))) };
+    }).sort((a, b) => b.pts - a.pts);
+  }
+  function reason(game, me, op, em, eo) {
+    const ours = game.box[0], theirs = game.obox[0], cand = [];
+    const exp = (L, n) => { const p = Object.values(L).find(x => x.name === n); return p ? p.adj.pts : 15; };
+    const oHot = theirs.pts / exp(op.L, theirs.name), mHot = ours.pts / exp(me.L, ours.name);
+    const stopper = me.L[me.plan.stop], target = op.L[me.plan.target];
+    const tl = target ? game.obox.find(x => x.name === target.name) : null;
+    const SCH = { zone: ["Your zone clogged the paint", "Their shooters punished your zone"], press: ["Your press sped them into mistakes", "Your legs were gone from pressing"],
+      switch: ["Switching kept everyone in front", "Their bigs feasted on your switches"], man: ["", ""] };
+    if (game.won) {
+      if (em.parts.scheme >= 1) cand.push([em.parts.scheme, SCH[me.plan.def][0] + "."]);
+      if (tl && em.parts.match >= 0.6) cand.push([em.parts.match + 0.4, `${lastName(stopper)} held ${lastName(target)} to ${tl.pts}.`]);
+      if (mHot >= 1.3) cand.push([mHot, `${lastName({ name: ours.name })} took over with ${ours.pts}.`]);
+      if (em.parts.pace >= 0.8) cand.push([em.parts.pace, me.plan.pace === "push" ? "You ran them off the floor." : "You controlled the tempo in the half-court."]);
+      cand.push([0.5, game.us - game.them <= 4 ? "Closed out a tight one." : `${lastName({ name: ours.name })} led the way with ${ours.pts}.`]);
+    } else {
+      if (em.parts.scheme <= -1) cand.push([-em.parts.scheme, SCH[me.plan.def][1] + "."]);
+      if (tl && em.parts.match <= -0.6) cand.push([-em.parts.match + 0.4, `${lastName(target)} scored ${tl.pts}. Your matchup on him didn't hold.`]);
+      if (eo.parts.scheme >= 1) cand.push([eo.parts.scheme, `Their ${SCHEMES[op.plan.def].toLowerCase()} gave you problems.`]);
+      if (oHot >= 1.3) cand.push([oHot, `${lastName({ name: theirs.name })} scored ${theirs.pts}.${me.plan.def === "zone" && op.L && Object.values(op.L).some(p => p.name === theirs.name && has(p, "S")) ? " The zone left him open." : ""}`]);
+      if (em.parts.pace <= -0.8) cand.push([-em.parts.pace, me.plan.pace === "push" ? "Running with them played into their hands." : "The slow half-court game suited them."]);
+      cand.push([0.5, game.them - game.us <= 4 ? "Lost a close one." : `${lastName({ name: theirs.name })} led them with ${theirs.pts}.`]);
+    }
+    cand.sort((a, b) => b[0] - a[0]);
+    return cand[0][1];
+  }
+  // After losing a game, the opponent looks for a better answer to your plan (most of the time it finds a good one)
+  function counter(st, me, op, r) {
+    const last = st.games[st.games.length - 1];
+    const hot = last && last.box ? S5.find(s => me.L[s] && me.L[s].name === last.box[0].name) : null;
+    const opts = [];
+    for (const def of Object.keys(SCHEMES)) for (const pace of Object.keys(PACES)) for (const stop of S5) {
+      if (!op.L[stop]) continue;
+      for (const target of [...new Set([hot, op.plan.target, me.plan.assign && me.plan.assign.scorer].filter(s => s && S5.includes(s)))]) {
+        const plan = { ...op.plan, def, pace, stop, target };
+        opts.push([planEffect(op.L, plan, me.L, def === "press" ? st.opPress : 0, me.plan.assign).v, plan]);
+      }
+    }
+    opts.sort((a, b) => b[0] - a[0]);
+    const pick = r() < 0.7 ? opts[0][1] : opts[Math.min(opts.length - 1, 1 + Math.floor(r() * 3))][1];
+    const old = op.plan, ch = [];
+    if (pick.def !== old.def) ch.push(`switch to ${SCHEMES[pick.def].toLowerCase()}`);
+    if (pick.stop !== old.stop || pick.target !== old.target) ch.push(`put ${lastName(op.L[pick.stop])} on ${lastName(me.L[pick.target])}`);
+    if (pick.pace !== old.pace) ch.push(pick.pace === "push" ? "push the pace" : "slow it down");
+    op.plan = pick;
+    return ch.length ? ch : null;
+  }
+  function newSeries(me, op) { return { games: [], w: 0, l: 0, home: me.base >= op.base, myPress: 0, opPress: 0, events: [] }; }
+  const over = st => st.w === 4 || st.l === 4;
+  // Odds of winning the series with these plans, no adjustments (fixed seed so the number is stable)
+  function coachOdds(me, op, n, from) {
+    const rr = rng(4242); let w = 0; n = n || 400;
+    for (let i = 0; i < n; i++) {
+      const st = from ? { ...from, games: from.games.slice() } : newSeries(me, op);
+      while (!over(st)) playGame(st, me, op, rr, true); if (st.w === 4) w++;
+    }
+    return Math.round(100 * w / n);
+  }
   function rng(seed) { let s = (seed >>> 0) || 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
   function gauss(r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   const L = CONFIG.league;
@@ -314,6 +532,7 @@
   }
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
-                open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET };
+                open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
+                ROLES, SCHEMES, PACES, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);

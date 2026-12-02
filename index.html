@@ -197,6 +197,39 @@ details p{color:var(--mute);font-size:15px}
 textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.4 Barlow,sans-serif}
 .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw}
 .toast.on{opacity:1}
+/* coaching */
+.plan{max-width:820px;margin:16px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.plan h3{font:700 18px/1.2 "Barlow Condensed",sans-serif;margin:14px 0 8px;letter-spacing:.02em}
+.plan h3:first-child{margin-top:0}
+.plan h3 small{color:var(--mute);font:500 13px Barlow,sans-serif;margin-left:6px}
+.scout{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.scout li{padding:4px 9px;border-radius:8px;background:var(--panel2);font-size:14px}
+.scout li.k{background:#2b1752;color:#e2d4ff}
+.theyplay{color:var(--mute);font-size:14px;margin:8px 0 0}
+.theyplay b{color:var(--ink)}
+.roles{display:grid;gap:6px}
+.rl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.6em;gap:8px;align-items:center;font-size:15px}
+.rl select,.mu select{min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
+@media(max-width:560px){.rl{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.rl select{grid-column:1/-1;grid-row:2}.mu{grid-template-columns:minmax(0,1fr)}.mu span{text-align:center}}
+.fit{font:700 12px/1.2 "Barlow Condensed",sans-serif;text-align:right;color:var(--mute)}
+.fit.great{color:var(--win)}.fit.good{color:#9be6c3}.fit.str{color:var(--gold)}.fit.poor{color:var(--loss)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font:700 15px/1.1 "Barlow Condensed",sans-serif;padding:4px}
+.seg button[aria-pressed="true"]{background:var(--purple);border-color:var(--purple2);color:#fff}
+.seg button small{display:block;font:600 12px Barlow,sans-serif;color:var(--mute);margin-top:2px}
+.seg button[aria-pressed="true"] small{color:#e9dcff}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.mu{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.warn{color:var(--gold);font-size:14px;margin:6px 0 0}
+.planbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.planbar .od{font:700 17px "Barlow Condensed",sans-serif}
+.games li .bx{grid-column:1/-1;margin:4px 0 0;font:500 13px/1.35 Barlow,sans-serif;color:var(--mute)}
+.games li .bx em{display:block;color:var(--ink);font-style:normal;margin-top:2px}
+.games li.ev{display:block;background:#1d1236;border-color:#4b2a8a;font:600 14px/1.3 Barlow,sans-serif;color:#e2d4ff}
+.badge{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:99px;background:#3b2f0f;color:var(--gold);font:700 14px "Barlow Condensed",sans-serif}
+.rolesbox{max-width:720px;margin:14px auto 0}
+.rolesbox h1{font:clamp(32px,8vw,48px)/1 Anton,Impact,sans-serif;text-align:center;margin:8px 0 4px}
 /* main menu */
 .logo{background:none;border:0;padding:0;color:inherit}
 .menu{max-width:560px;margin:0 auto;padding:clamp(18px,6vh,56px) 0 20px;text-align:center}
@@ -551,6 +584,7 @@ function howHTML() {
   <p><b>Impact</b>: Win Shares per 48 minutes and Box Plus/Minus for that stint. Each stint leans on the player's best four seasons there (other seasons count about a third), so a decade card reflects his peak more than his rookie or farewell years. BPM did not exist before 1973-74, so it is estimated from WS/48 (shown with ~).</p>
   <p><b>Pedigree</b>: All-Star selections, All-NBA (1st, 2nd and 3rd team), All-Defense (1st and 2nd team), MVPs, Finals MVPs, DPOYs and rings earned during that run with that team, so 90s Dirk has none and 2010s Dirk has his ring and Finals MVP. Rings count fully for stars but only about 10% for role players.</p>
   <p><b>Chemistry</b>: it's about fit, not star count, and it was tested against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters: almost every real team has a decent passer and shot-blocker, so you're only penalised when your five are thinner than nearly any real team, and an elite one earns a modest bonus. Spacing comes from shooters. Perimeter defence is graded by defensive box plus/minus: stoppers earn a bonus, average guards and wings cost nothing. Your sixth man covers part of whatever the starters lack. Stars coexist when they can play off the ball: a lineup only clashes with several ball-dominant scorers who can't shoot. Glue guys (low usage, team much better with them on the floor), leaders (multiple-time All-Stars on 60%+ winning teams) and closers (Finals MVP or Clutch Player of the Year) help, and real teammates get a bonus only if they actually played together.</p>
+  <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. In the Gauntlet you also pick a defence (man, zone, press or switch), one key matchup and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
   <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes, less for a single lockout- or COVID-shortened season), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
 }
@@ -582,8 +616,9 @@ function renderResult() {
       <div><h2 class="h">Your lineup</h2><ul class="lu">${C.slots.map(s => { const p = L[s];
         return `<li><span class="ps">${s === "6TH" ? "6th" : s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(tname(p.team, p.era))} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)} · ${STATS.map(([k]) => f1(p[k])).join(" / ")}</span></span><span class="v">${f1(p.ovr)}</span></li>`; }).join("")}</ul>
         <h2 class="h" style="margin-top:22px">Power breakdown</h2>
-        ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
-      <div><h2 class="h">Chemistry report</h2><ul class="chem">${R.notes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul></div>
+        ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].concat(R.roles != null ? [["Roles", R.roles]] : []).map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
+      <div><h2 class="h">Chemistry report</h2><ul class="chem">${R.notes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul>
+        ${R.roleNotes && R.roleNotes.length ? `<h2 class="h" style="margin-top:18px">Your roles</h2><ul class="chem">${R.roleNotes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul><p class="hint">Measured against Coach's pick, which scores about zero.</p>` : ""}</div>
     </div>
     <div class="actions"><button class="cta" id="again" type="button">Draft again</button><button class="cta alt" id="gauntlet" type="button">Play the Gauntlet</button>${saveBtn()}<button class="ghost" id="resim" type="button">Replay the season</button><button class="ghost" id="share" type="button">Copy result</button></div>
     ${S.result.gt ? `<p class="po">Gauntlet: <b>${esc(gtTag(S.result.gt))}</b></p>` : ""}
@@ -591,7 +626,7 @@ function renderResult() {
   </section>${howHTML()}`;
 }
 function render() {
-  atMenu ? renderMenu() : S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
+  atMenu ? renderMenu() : S.phase === "roles" ? renderRoles() : S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
   placeStrips();
   if (document.getElementById("setbox")) showSettings();
 }
@@ -601,10 +636,12 @@ function render() {
 function inProgress() {
   if (!S) return false;
   if (S.phase === "draft") return Object.keys(S.ids).length > 0 || !!S.cur;
+  if (S.phase === "roles") return true;
   return S.phase === "result" || (S.phase === "gauntlet" && !!S.gt);
 }
 function contLabel() {
   const m = S.gmode === "gauntlet" ? "Gauntlet" : "Classic";
+  if (S.phase === "roles") return `Set your roles <small>then play the season</small>`;
   if (S.phase === "draft") return `Continue ${m} draft <small>round ${Math.min(Object.keys(S.ids).length + 1, 6)} of 6</small>`;
   if (S.phase === "result") return `Back to your results <small>${S.result.season.wins}-${S.result.season.losses}</small>`;
   return S.gt.done ? `Back to your Gauntlet run <small>${S.gt.champ ? "champions" : "run over"}</small>` : `Continue the Gauntlet <small>${RUNGS[S.gt.rung].toLowerCase()}</small>`;
@@ -638,7 +675,9 @@ function hofEntry() {
   const L = lineup(), R = S.result.rating, sea = S.result.season, g = DD.grade(sea.wins);
   return { id: S.result.id, mode: S.gmode || "classic", at: Date.now(), name: "", w: sea.wins, l: sea.losses, g: g.g, label: g.label, po: poShort(sea),
     champ: !!(sea.playoffs && sea.playoffs.champion), power: +R.power.toFixed(1), notes: R.notes.map(n => [n.v, n.label]),
-    players: C.slots.map(s => snapPlayer(s, L[s])), gt: S.result.gt || null };
+    players: C.slots.map(s => snapPlayer(s, L[s])), gt: S.result.gt || null,
+    roles: S.assign ? DD.ROLES.filter(R => S.assign[R.k] && L[S.assign[R.k]]).map(R => [R.name, L[S.assign[R.k]].name, DD.fitLabel(DD.roleFit(R.k, L[S.assign[R.k]]))]) : [],
+    assign: S.assign ? { ...S.assign } : null };
 }
 const saveBtn = () => inHof(S.result.id) ? `<button class="ghost saved" id="save" type="button" aria-pressed="true">★ In Hall of Fame</button>`
   : `<button class="ghost" id="save" type="button" aria-pressed="false">☆ Save to Hall of Fame</button>`;
@@ -665,6 +704,7 @@ function showHof() {
       <input class="hofname" data-name="${e.id}" placeholder="Name this team" value="${esc(e.name || "")}" maxlength="40" aria-label="Team name">
       <ul class="lu">${e.players.map(p => `<li><span class="ps">${p.s === "6TH" ? "6th" : p.s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(p.sub)} · ${esc(p.st)}</span></span><span class="v">${f1(p.ovr)}</span></li>`).join("")}</ul>
       <div class="row2"><button class="cta alt" type="button" data-hofg="${e.id}">Play the Gauntlet</button><button class="ghost" type="button" data-hofdel="${e.id}">Remove</button></div>
+      ${e.roles && e.roles.length ? `<p class="hint">Roles: ${e.roles.map(([rn, pn]) => `${esc(rn)} ${esc(last(pn))}`).join(" · ")}</p>` : ""}
       <ul class="chem">${e.notes.map(([v, l]) => `<li><b class="${v > 0 ? "pos-v" : v < 0 ? "neg-v" : ""}">${v > 0 ? "+" : ""}${v}</b><span>${esc(l)}</span></li>`).join("")}</ul>
     </details>`).join("")}</div>
     <button class="cta" data-act="close" type="button" style="margin-top:14px">Done</button></div></div>`;
@@ -686,11 +726,19 @@ function olabel(o) {
   if (o.kind === "all-time") return `${o.team} ALL-TIME`;
   return `${code(o.team, o.era)} ${era(o.era)}`;
 }
-const gtLineup = () => { const L = {}; for (const s of C.slots) L[s] = P[S.gt.ids[s]]; return L; };
-const gtTag = g => g.champ ? "Gauntlet champions" : `cleared ${g.cleared} of 5, out in the ${RUNGS[g.cleared].toLowerCase()}`;
-function gtStart(ids, src) {
+let GTL = null, GTK = "";
+const gtLineup = () => { const k = C.slots.map(s => S.gt.ids[s]).join(); if (k !== GTK) { GTK = k; GTL = {}; for (const s of C.slots) GTL[s] = P[S.gt.ids[s]]; } return GTL; };
+const showOdds = () => !!load("dd-odds");
+const ROLE_BASE = 2.9, ROLE_SCALE = 1.6;   // Coach's pick roles on a typical team score ~2.9, so Classic stays calibrated
+const meSide = () => ({ L: gtLineup(), base: S.gt.power, plan: S.gt.plan });
+const opSide = () => { const o = oppById(S.gt.opp); return { L: o.L, base: o.power, plan: S.gt.oplan }; };
+const sover = st => st && (st.w === 4 || st.l === 4);
+const gtTag = g => (g.champ ? "Gauntlet champions" : `cleared ${g.cleared} of 5, out in the ${RUNGS[g.cleared].toLowerCase()}`) + (g.coachWins ? ` · ${g.coachWins} coaching win${g.coachWins > 1 ? "s" : ""}` : "");
+function gtStart(ids, src, assign) {
   const L = {}; for (const s of C.slots) L[s] = P[ids[s]];
-  S.gt = { ids, src, from: S.phase === "gauntlet" ? (S.gt && S.gt.from) || "result" : S.phase, power: DD.rate(L).power, rung: 0, opp: null, series: null, odds: null, hist: [], done: false, champ: false };
+  const prevAssign = assign || (S.gt && S.gt.lastPlan && S.gt.lastPlan.assign) || (S.result && S.result.id === src && S.assign) || null;
+  S.gt = { ids, src, from: S.phase === "gauntlet" ? (S.gt && S.gt.from) || "result" : S.phase, power: DD.rate(L).power, rung: 0, opp: null, series: null, odds: null, hist: [], done: false, champ: false,
+    plan: null, oplan: null, st: null, odds0: null, coachWins: 0, badge: false, lastPlan: prevAssign ? { assign: { ...prevAssign }, def: "man", pace: "half" } : null };
   S.phase = "gauntlet"; S.mode = null;
 }
 function seriesOdds(me, them) {                  // quick simulation with a fixed seed, so the number doesn't jump around
@@ -698,7 +746,7 @@ function seriesOdds(me, them) {                  // quick simulation with a fixe
   return Math.round(w / 6);
 }
 function gtFinish() {
-  const g = S.gt, sum = { cleared: g.champ ? 5 : g.rung, champ: g.champ, at: Date.now() };
+  const g = S.gt, sum = { cleared: g.champ ? 5 : g.rung, champ: g.champ, coachWins: g.coachWins || 0, at: Date.now() };
   const best = load("dd-gbest"); if (!best || sum.cleared > best.cleared) store("dd-gbest", sum);
   if (S.result && S.result.id === g.src && (!S.result.gt || sum.cleared >= S.result.gt.cleared)) S.result.gt = sum;
   const list = hofList(), e = list.find(x => x.id === g.src);
@@ -712,28 +760,118 @@ function oppStrip(o) {
   const pool = DD.gauntletPool(P, S.gt.rung), i = Math.max(0, pool.indexOf(o)), n = pool.length;
   return [pool[(i - 1 + n) % n], o, pool[(i + 1) % n]].map(x => `<b>${esc(olabel(x))}</b>`).join("");
 }
+const FITC = f => f >= 0.7 ? "great" : f >= 0.45 ? "good" : f >= 0.25 ? "str" : "poor";
+const SCHEME_HELP = {
+  man: "Everyone guards a man. Solid against anything, and your key matchup counts in full.",
+  zone: "Hides your weakest defender and packs the paint. Shooters and offensive rebounders punish it.",
+  press: "Pressure the ball full-court. Great with quick perimeter defenders against shaky ball-handlers, but it tires your team after a couple of games.",
+  switch: "Switch every screen. Needs players who can guard several positions; dominant post scorers and isolation stars hunt the mismatches."
+};
+function rolesHTML(L, assign, attr) {
+  const opts = (bench, cur) => `<option value="">—</option>` + C.slots.filter(s => L[s] && (!bench || s === "6TH")).map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s === "6TH" ? "6th" : s} · ${esc(L[s].name)}</option>`).join("");
+  return `<div class="roles">${DD.ROLES.map(R => { const cur = assign[R.k], f = cur ? DD.roleFit(R.k, L[cur]) : null;
+    return `<label class="rl"><span>${R.name}</span><select ${attr}="${R.k}" aria-label="${R.name}">${opts(R.bench, cur)}</select><span class="fit ${f == null ? "" : FITC(f)}">${f == null ? "" : DD.fitLabel(f)}</span></label>`; }).join("")}</div>`;
+}
+function scoutHTML(o, me) {
+  const op = DD.profile(o.L), my = DD.profile(me), out = [], ln = p => esc(last(p.name));
+  out.push(`<li class="k">Star: ${ln(op.top)}, ${f1(op.top.adj.pts)} ppg</li>`);
+  out.push(`<li>${op.shooters >= 3 ? "Lots of shooters" : op.shooters === 2 ? "Some shooting" : "Few shooters"}</li>`);
+  const pg = op.st.reduce((a, p) => (p.adj.ast > a.adj.ast ? p : a));
+  out.push(`<li>${op.handle >= 9 ? `Elite playmaker: ${ln(pg)}` : op.handle < 5.5 ? "Shaky ball-handling" : "Solid ball-handling"}</li>`);
+  const big = op.st.filter(p => p.pos.includes("PF") || p.pos.includes("C")).sort((a, b) => b.adj.pts - a.adj.pts)[0];
+  if (op.post >= 20 && big) out.push(`<li>Post scorer: ${ln(big)}</li>`);
+  if (op.rebound) out.push(`<li>Crashes the glass</li>`);
+  if (op.stoppers >= 2) out.push(`<li>Lockdown perimeter defence</li>`);
+  if (op.vers >= 2.3) out.push(`<li>Switchable lineup</li>`);
+  if (op.trans - my.trans > 0.8) out.push(`<li>Quicker in transition than you</li>`); else if (my.trans - op.trans > 0.8) out.push(`<li>Slower in transition than you</li>`);
+  if (op.halfc - my.halfc > 0.5) out.push(`<li>Better half-court offence than yours</li>`); else if (my.halfc - op.halfc > 0.5) out.push(`<li>Weaker half-court offence than yours</li>`);
+  return `<ul class="scout">${out.join("")}</ul>`;
+}
+function planHTML() {
+  const g = S.gt, me = gtLineup(), o = oppById(g.opp), pl = g.plan, st = g.st, started = st.games.length > 0;
+  let deltas = null, odds = null;
+  if (showOdds()) {
+    const M = meSide(), O = opSide(); odds = DD.coachOdds(M, O, 300, started ? st : null);
+    deltas = {}; for (const d of Object.keys(DD.SCHEMES)) deltas["def:" + d] = DD.coachOdds({ ...M, plan: { ...pl, def: d } }, O, 300, started ? st : null) - odds;
+    for (const d of Object.keys(DD.PACES)) deltas["pace:" + d] = DD.coachOdds({ ...M, plan: { ...pl, pace: d } }, O, 300, started ? st : null) - odds;
+  }
+  const dl = k => deltas && deltas[k] ? `<small>${deltas[k] > 0 ? "+" : ""}${deltas[k]}%</small>` : deltas ? `<small>±0</small>` : "";
+  const S5 = ["PG", "SG", "SF", "PF", "C"], stopP = me[pl.stop], tgtP = o.L[pl.target];
+  const gap = stopP && tgtP ? Math.min(...stopP.pos.flatMap(x => tgtP.pos.map(y => Math.abs(S5.indexOf(x) - S5.indexOf(y))))) : 0;
+  const op = g.oplan;
+  return `<section class="plan" aria-label="Game plan">
+    <h3>Scouting report <small>${esc(oname(o))}</small></h3>${scoutHTML(o, me)}
+    <p class="theyplay">They're playing <b>${esc(DD.SCHEMES[op.def].toLowerCase())}</b>, ${esc(last(o.L[op.stop].name))} on ${esc(last(me[op.target].name))}, ${op.pace === "push" ? "pushing the pace" : "in the half-court"}.</p>
+    <h3>${started ? `Adjust your plan <small>series ${st.w}-${st.l}</small>` : "Assignments"}</h3>
+    ${rolesHTML(me, pl.assign, "data-arole")}
+    <h3>Defence</h3>
+    <div class="seg">${Object.entries(DD.SCHEMES).map(([k, n]) => `<button type="button" data-def="${k}" aria-pressed="${pl.def === k}">${n === "Full-court press" ? "Press" : n === "Switch everything" ? "Switch" : n === "Man-to-man" ? "Man" : n}${dl("def:" + k)}</button>`).join("")}</div>
+    <p class="hint">${SCHEME_HELP[pl.def]}${pl.def === "press" && st.myPress >= 2 ? ` <b>You've pressed ${st.myPress} straight games: your legs are going.</b>` : ""}</p>
+    <h3>Key matchup</h3>
+    <div class="mu"><select data-stop aria-label="Your defender">${S5.filter(x => me[x]).map(x => `<option value="${x}" ${pl.stop === x ? "selected" : ""}>${esc(me[x].name)}</option>`).join("")}</select><span>guards</span>
+      <select data-target aria-label="Their player">${S5.filter(x => o.L[x]).map(x => `<option value="${x}" ${pl.target === x ? "selected" : ""}>${esc(o.L[x].name)}</option>`).join("")}</select></div>
+    ${gap >= 2 ? `<p class="warn">Size mismatch: ${esc(last(stopP.name))} and ${esc(last(tgtP.name))} play very different positions.</p>` : ""}
+    <h3>Pace</h3>
+    <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}${dl("pace:" + k)}</button>`).join("")}</div>
+    <div class="planbar"><button class="ghost" id="coachpick" type="button">Coach's pick</button>${odds != null ? `<span class="od">Series odds ${odds}%</span>` : ""}</div>
+  </section>`;
+}
+const boxTxt = b => b.slice(0, 3).map(x => `${esc(last(x.name))} ${x.pts}${x.reb >= 10 ? `/${x.reb}r` : ""}${x.ast >= 8 ? `/${x.ast}a` : ""}`).join(", ");
+function gamesHTML(st, fresh) {
+  const out = []; let k = 0;
+  st.games.forEach((x, i) => {
+    const delay = fresh != null && i >= fresh ? (k++) * 0.5 : 0;
+    out.push(`<li class="${x.won ? "w" : "l"}" style="animation-delay:${delay}s"><small>Game ${i + 1}</small><b>${x.won ? "W" : "L"}</b><span>${x.us}-${x.them}</span><small>${x.home ? "home" : "away"}</small>
+      <p class="bx">You: ${boxTxt(x.box)} · Them: ${boxTxt(x.obox)}<em>${esc(x.why)}</em></p></li>`);
+    for (const e of st.events.filter(e => e.after === i + 1)) out.push(`<li class="ev" style="animation-delay:${delay + 0.25}s">${esc(e.text)}</li>`);
+  });
+  return { html: `<ul class="games">${out.join("")}</ul>`, n: k };
+}
 function renderGauntlet() {
-  const g = S.gt, me = gtLineup(), opp = g.opp ? oppById(g.opp) : null, se = g.series;
+  const g = S.gt, me = gtLineup(), opp = g.opp ? oppById(g.opp) : null, st = g.st, done = sover(st);
   const lostAt = g.done && !g.champ ? g.rung : -1;
+  const gm = st ? gamesHTML(st, g.fresh) : { html: "", n: 0 };
+  const after = g.fresh != null ? gm.n * 0.5 : 0;
   app.innerHTML = `<section class="gt">
     <h1>THE GAUNTLET</h1>
     <p class="sub">Five best-of-seven series against history's best teams. Lose once and the run is over.</p>
-    <ol class="ladder">${RUNGS.map((n, i) => `<li class="${g.champ || i < g.rung || (i === g.rung && se && se.won) ? "ok" : i === lostAt ? "x" : i === g.rung ? "on" : ""}">${RSHORT[i]}</li>`).join("")}</ol>
+    <ol class="ladder">${RUNGS.map((n, i) => `<li class="${g.champ || i < g.rung || (i === g.rung && done && st.w === 4) ? "ok" : i === lostAt ? "x" : i === g.rung ? "on" : ""}">${RSHORT[i]}</li>`).join("")}</ol>
     <div class="reel opp"><small>${esc(RUNGS[g.rung].toUpperCase())} OPPONENT</small><div class="window"><div class="reelstrip" id="sOpp">${oppStrip(opp)}</div><div class="shade"></div></div></div>
     ${opp ? "" : `<button class="spinbig" id="gspin" type="button" style="max-width:420px;margin:0 auto 16px">SPIN</button>`}
     <div class="vs">
       ${sideHTML("Your team", me, g.power)}
       <div class="mid">VS</div>
-      ${opp ? sideHTML(oname(opp), opp.L, opp.power, g.odds != null ? ` · your series odds <b>${g.odds}%</b>` : "") : `<div class="side"><h3>???</h3><p class="pw">Spin to draw your ${esc(RUNGS[g.rung].toLowerCase())} opponent.</p></div>`}
+      ${opp ? sideHTML(oname(opp), opp.L, opp.power) : `<div class="side"><h3>???</h3><p class="pw">Spin to draw your ${esc(RUNGS[g.rung].toLowerCase())} opponent.</p></div>`}
     </div>
-    ${opp && !se ? `<div class="actions"><button class="cta" id="gplay" type="button">Play the series</button><button class="ghost" id="${g.from === "menu" ? "gquit" : "gback"}" type="button">Quit the run</button></div>` : ""}
-    ${se ? `<ul class="games">${se.games.map((x, i) => `<li class="${x.won ? "w" : "l"}" style="animation-delay:${g.fresh ? i * 0.45 : 0}s"><small>Game ${i + 1}</small><b>${x.won ? "W" : "L"}</b><span>${x.us}-${x.them}</span><small>${x.home ? "home" : "away"}</small></li>`).join("")}</ul>
-      <div style="animation:gin .4s both;animation-delay:${g.fresh ? se.games.length * 0.45 : 0}s">
-      <p class="verdict ${g.champ ? "g" : se.won ? "w" : "l"}">${g.champ ? "GAUNTLET CHAMPIONS" : se.won ? `WON ${se.w}-${se.l}` : `LOST ${se.w}-${se.l}`}</p>
-      <p class="sub">${g.champ ? `You beat ${esc(oname(opp))} to finish all five rounds.` : se.won ? `${esc(oname(opp))} are out. On to the ${esc(RUNGS[g.rung + 1].toLowerCase())}.` : `${esc(oname(opp))} end your run in the ${esc(RUNGS[g.rung].toLowerCase())}.`}</p>
-      <div class="actions">${se.won && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}${g.from === "menu" ? `<button class="ghost" id="gnew" type="button">New Gauntlet draft</button><button class="ghost" id="gback" type="button">Main menu</button>` : `<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}`}</div></div>` : ""}
+    ${st ? gm.html : ""}
+    ${opp && !done ? planHTML() + `<div class="actions" style="justify-content:center"><button class="cta" id="gplay" type="button">${st.games.length ? `Play game ${st.games.length + 1}` : "Play the series"}</button>${st.games.length ? "" : `<button class="ghost" id="${g.from === "menu" ? "gquit" : "gback"}" type="button">Quit the run</button>`}</div>` : ""}
+    ${done ? `<div style="animation:gin .4s both;animation-delay:${after}s">
+      <p class="verdict ${g.champ ? "g" : st.w === 4 ? "w" : "l"}">${g.champ ? "GAUNTLET CHAMPIONS" : st.w === 4 ? `WON ${st.w}-${st.l}` : `LOST ${st.w}-${st.l}`}</p>
+      ${g.badge ? `<p style="text-align:center"><span class="badge">★ Coaching win: you started as the underdog${showOdds() ? ` (${g.odds0}%)` : ""}</span></p>` : ""}
+      <p class="sub">${g.champ ? `You beat ${esc(oname(opp))} to finish all five rounds.` : st.w === 4 ? `${esc(oname(opp))} are out. On to the ${esc(RUNGS[g.rung + 1].toLowerCase())}.` : `${esc(oname(opp))} end your run in the ${esc(RUNGS[g.rung].toLowerCase())}.`}</p>
+      <div class="actions">${st.w === 4 && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}${g.from === "menu" ? `<button class="ghost" id="gnew" type="button">New Gauntlet draft</button><button class="ghost" id="gback" type="button">Main menu</button>` : `<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}`}</div></div>` : ""}
   </section>`;
-  g.fresh = false;
+  g.fresh = null;
+}
+function renderRoles() {
+  const L = lineup(), re = DD.roleEffect(L, S.assign), v = Math.round(ROLE_SCALE * (re.v - ROLE_BASE) * 10) / 10;
+  app.innerHTML = `<section class="rolesbox">
+    <div style="text-align:center"><span class="modechip classic">CLASSIC MODE</span></div>
+    <h1>SET YOUR ROLES</h1>
+    <p class="sub">Who leads, who scores, who runs the offence. Good fits help your season a little; bad ones cost you. Coach's pick is already filled in.</p>
+    <div class="plan">${rolesHTML(L, S.assign, "data-crole")}
+      <div class="planbar"><button class="ghost" id="ccoach" type="button">Coach's pick</button><span class="od">Roles ${v > 0 ? "+" : ""}${f1(v)}</span></div></div>
+    <div class="actions" style="justify-content:center"><button class="cta" id="playseason" type="button">Play the season</button></div>
+  </section>`;
+}
+function showTips() {
+  store("dd-tips", 1);
+  document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="tt">
+    <h3 id="tt">Coaching the Gauntlet</h3>
+    <p><b>Assignments</b>: give your players jobs. Fit comes from their real profile, so Iverson suits primary scorer far better than floor general.</p>
+    <p><b>Defence and matchup</b>: read the scouting report. A zone works against teams without shooters; a press against shaky ball-handlers; switching needs versatile defenders. Put a defender who can match his size on their star.</p>
+    <p><b>Adjust after a loss</b>: each game tells you why it went the way it did. Lose one and you can change the plan; they'll change theirs when they lose. Odds can be shown in settings.</p>
+    <button class="cta" data-act="close" type="button">Let's go</button></div></div>`;
 }
 function animateOpp(target, done) {
   const el = document.getElementById("sOpp");
@@ -818,12 +956,20 @@ function place(slot) {
   if (S.mode === "double") S.pu.double = 1;
   if (S.mode === "prime") S.mode = null;
   S.sel = null; S.selPrime = false; S.quota--; S.showCourt = false;
-  if (!DD.open(lineup()).length) { finish(); return; }
+  if (!DD.open(lineup()).length) {
+    if (S.gmode === "gauntlet") { finish(); return; }
+    S.phase = "roles"; S.assign = DD.coachRoles(lineup()); S.mode = null; return;
+  }
   if (S.quota <= 0) { S.cur = null; S.quota = 1; S.mode = null; }
   else if (!DD.pool(P, lineup(), S.cur.team, S.cur.era).length) { S.cur = null; S.quota = 1; S.mode = null; toast("No one left in this spin for your open spots. Spin again."); }
 }
 function finish() {
-  const L = lineup(), rating = DD.rate(L), season = DD.season(rating.power, r);
+  const L = lineup(), rating = DD.rate(L);
+  if (S.gmode !== "gauntlet" && S.assign) {          // Classic: your roles tilt the season (Coach's pick is about neutral)
+    const re = DD.roleEffect(L, S.assign); rating.roles = Math.round(ROLE_SCALE * (re.v - ROLE_BASE) * 10) / 10; rating.roleNotes = re.notes;
+    rating.power += rating.roles;
+  }
+  const season = DD.season(rating.power, r);
   S.result = { id: Date.now(), rating, season }; S.phase = "result"; S.mode = null;
   if (S.gmode === "gauntlet") { gtStart({ ...S.ids }, S.result.id); S.gt.from = "menu"; SFX.power("double"); return; }
   setTimeout(() => SFX.result(season.wins), 250);
@@ -841,6 +987,7 @@ function showSettings() {
     <div class="set">
       <button type="button" id="sound" aria-pressed="${SFX.on}"><span>Sound</span><b class="snd">${ICON_SND(SFX.on)}&nbsp;${SFX.on ? "On" : "Off"}</b></button>
       <button type="button" id="details" aria-pressed="${view === "detailed"}"><span>Show advanced stats and roles</span><b>${view === "detailed" ? "On" : "Off"}</b></button>
+      <button type="button" id="oddsbtn" aria-pressed="${showOdds()}"><span>Show coaching odds (Gauntlet)</span><b>${showOdds() ? "On" : "Off"}</b></button>
       <button type="button" id="openhof"><span>Hall of Fame (saved teams)</span><b>›</b></button>
       <button type="button" data-act="info"><span>How power-ups work</span><b>›</b></button>
       <button type="button" id="restart"><span>Start a new draft</span><b>›</b></button>
@@ -880,7 +1027,7 @@ document.body.addEventListener("click", e => {
   if (b.dataset.hofg) {
     const e = hofList().find(x => x.id === +b.dataset.hofg), ids = e && fromRefs(e.players);
     if (!ids) { toast("This team uses player cards from an older version of the game."); return; }
-    document.getElementById("modal").innerHTML = ""; gtStart(ids, e.id); SFX.power("double"); render(); window.scrollTo({ top: 0 }); return;
+    document.getElementById("modal").innerHTML = ""; gtStart(ids, e.id, e.assign); SFX.power("double"); render(); window.scrollTo({ top: 0 }); return;
   }
   if (b.id === "save") {
     let list = hofList();
@@ -891,20 +1038,41 @@ document.body.addEventListener("click", e => {
   if (b.id === "gauntlet") { gtStart({ ...S.ids }, S.result.id); SFX.power("double"); buzz(15); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gspin") {
     const pool = DD.gauntletPool(P, S.gt.rung), o = pool[Math.floor(r() * pool.length)]; buzz(15);
-    animateOpp(o, () => { S.gt.opp = o.id; S.gt.odds = seriesOdds(S.gt.power, o.power); render(); }); return;
+    animateOpp(o, () => { const g = S.gt, me = gtLineup();
+      g.opp = o.id; g.plan = DD.coachPlan(me, o.L, g.lastPlan); g.oplan = DD.coachPlan(o.L, me);
+      g.st = DD.newSeries(meSide(), opSide()); g.odds0 = null; g.badge = false; render();
+      if (!load("dd-tips")) showTips(); }); return;
   }
   if (b.id === "gplay") {
-    const g = S.gt, o = oppById(g.opp), se = DD.series(g.power, o.power, r);
-    g.series = se; g.fresh = true;
-    if (!se.won) g.done = true; else if (g.rung === RUNGS.length - 1) { g.done = true; g.champ = true; }
-    if (g.done) gtFinish();
+    const g = S.gt, st = g.st, me = meSide(), op = opSide(), o = oppById(g.opp);
+    if (!st.games.length) g.odds0 = DD.coachOdds(me, op);
+    g.lastPlan = { assign: { ...g.plan.assign }, def: g.plan.def, pace: g.plan.pace };
+    const from = st.games.length;
+    while (!sover(st)) {
+      const x = DD.playGame(st, me, op, r);
+      if (!x.won) break;                              // you lost one: your turn to adjust
+      if (!sover(st)) { const ch = DD.counter(st, me, op, r); g.oplan = op.plan; if (ch) st.events.push({ after: st.games.length, text: `${oname(o)} adjust: ${ch.join(", ")}.` }); }
+    }
+    g.fresh = from;
+    if (sover(st)) {
+      if (st.l === 4) g.done = true; else if (g.rung === RUNGS.length - 1) { g.done = true; g.champ = true; }
+      if (st.w === 4 && g.odds0 < 50) { g.badge = true; g.coachWins++; }
+      if (g.done) gtFinish();
+    }
     render(); buzz(10);
-    if (!reduced) se.games.forEach((x, i) => setTimeout(() => { x.won ? SFX.pop() : SFX.unpop(); }, i * 450 + 150));
-    setTimeout(() => SFX.result(g.champ ? 82 : se.won ? 60 : 20), reduced ? 0 : se.games.length * 450 + 200);
+    const nNew = st.games.length - from;
+    if (!reduced) st.games.slice(from).forEach((x, i) => setTimeout(() => { x.won ? SFX.pop() : SFX.unpop(); }, i * 500 + 150));
+    if (sover(st)) setTimeout(() => SFX.result(g.champ ? 82 : st.w === 4 ? 60 : 20), reduced ? 0 : nNew * 500 + 200);
     return;
   }
-  if (b.id === "gnext") { const g = S.gt; g.hist.push({ opp: g.opp, w: g.series.w, l: g.series.l }); g.rung++; g.opp = null; g.series = null; g.odds = null; render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
-  if (b.id === "gagain") { gtStart(S.gt.ids, S.gt.src); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.dataset.def) { S.gt.plan.def = b.dataset.def; SFX.pop(); render(); return; }
+  if (b.dataset.pace) { S.gt.plan.pace = b.dataset.pace; SFX.pop(); render(); return; }
+  if (b.id === "coachpick") { const o = oppById(S.gt.opp); S.gt.plan = DD.coachPlan(gtLineup(), o.L, null); SFX.ding(); render(); return; }
+  if (b.id === "ccoach") { S.assign = DD.coachRoles(lineup()); SFX.ding(); render(); return; }
+  if (b.id === "playseason") { finish(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "backcourt") { S.phase = "draft"; render(); return; }
+  if (b.id === "gnext") { const g = S.gt; g.hist.push({ opp: g.opp, w: g.st.w, l: g.st.l, badge: g.badge }); g.rung++; g.opp = null; g.st = null; g.plan = null; g.oplan = null; g.badge = false; render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
+  if (b.id === "gagain") { gtStart(S.gt.ids, S.gt.src, S.gt.lastPlan && S.gt.lastPlan.assign); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gback" && S.gt.from === "menu") { S = fresh("gauntlet"); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gquit") { if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to quit"; return; } S = fresh("gauntlet"); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gnew") { S = fresh("gauntlet"); render(); window.scrollTo({ top: 0 }); return; }
@@ -958,14 +1126,25 @@ document.body.addEventListener("click", e => {
   if (b.id === "re" && S.re.era > 0) { const n = DD.respinEra(P, lineup(), S.cur, r); if (n) animateReels("era", n, () => { S.cur = n; S.re.era--; S.sel = null; S.q = ""; render(); }); return; }
   if (b.id === "again" || b.id === "restart") { document.getElementById("modal").innerHTML = ""; S = fresh(S.gmode); atMenu = false; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
+  if (b.id === "oddsbtn") { store("dd-odds", !showOdds()); showSettings(); render(); return; }
   if (b.id === "details") { view = view === "detailed" ? "simple" : "detailed"; store("dd-view", view); S.sort = null; render(); return; }
   if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null; SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
   if (b.id === "share") { const t = shareText(); const show = () => { document.getElementById("sharebox").innerHTML = `<textarea readonly aria-label="Result text">${esc(t)}</textarea>`; };
     try { navigator.clipboard.writeText(t).then(() => toast("Result copied"), show); } catch (err) { show(); } }
 });
 document.addEventListener("pointerdown", () => SFX.ready(), { once: true });
+function setRole(assign, k, v) {
+  const R = DD.ROLES.find(x => x.k === k);
+  if (!R.stack && v) for (const x of DD.ROLES) if (!x.stack && x.k !== k && assign[x.k] === v) delete assign[x.k];   // one job each (Leader can double up)
+  if (v) assign[k] = v; else delete assign[k];
+}
 document.addEventListener("change", e => {
-  if (!e.target.dataset || !e.target.dataset.name) return;
+  const d = e.target.dataset || {};
+  if (d.arole) { setRole(S.gt.plan.assign, d.arole, e.target.value); SFX.pop(); render(); return; }
+  if (d.crole) { setRole(S.assign, d.crole, e.target.value); SFX.pop(); render(); return; }
+  if ("stop" in d) { S.gt.plan.stop = e.target.value; SFX.pop(); render(); return; }
+  if ("target" in d) { S.gt.plan.target = e.target.value; SFX.pop(); render(); return; }
+  if (!d.name) return;
   const list = hofList(), x = list.find(q => q.id === +e.target.dataset.name);
   if (x) { x.name = e.target.value.trim().slice(0, 40); hofSave(list); toast("Name saved");
     const t = document.getElementById("hn-" + x.id); if (t) t.textContent = x.name || x.players.slice(0, 5).map(p => last(p.name)).join(", "); }
@@ -976,7 +1155,8 @@ app.addEventListener("change", e => { if (e.target.id === "sort") { S.sort = e.t
 function start(data) {
   S = data && data.S && data.S.v === P.length ? data.S : null;
   if (!S) { S = load("dd-state"); if (!S || S.v !== P.length || !S.pu || (S.phase === "result" && !S.result)) S = fresh(); }
-  if (S.phase === "gauntlet" && (!S.gt || C.slots.some(k => !P[S.gt.ids[k]]))) { S.phase = S.result ? "result" : "draft"; S.gt = null; }
+  if (S.phase === "gauntlet" && (!S.gt || C.slots.some(k => !P[S.gt.ids[k]]) || (S.gt.opp && !S.gt.st))) { S.phase = S.result ? "result" : "draft"; S.gt = null; }
+  if (S.phase === "roles" && !S.assign) S.assign = DD.coachRoles(lineup());
   render();
 }
 setInterval(() => S && store("dd-state", S), 2000);
