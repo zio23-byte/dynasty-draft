@@ -253,7 +253,7 @@
     { k: "fg", name: "Floor general", w: 2.5, use: 0.9 },
     { k: "anchor", name: "Defensive anchor", w: 2.0, use: 1.0 },
     { k: "glue", name: "Glue guy / spacer", w: 1.0, use: 0.85 },
-    { k: "spark", name: "Sixth-man spark", w: 1.5, use: 1.25, bench: true },
+    { k: "spark", name: "Sixth-man spark", w: 1.5, use: 1.25, bench: true, auto: true },   // always whoever is sixth man
     { k: "leader", name: "Leader", w: 2.0, use: 1.0, stack: true }   // can also hold one other role
   ];
   const SCHEMES = { man: "Man-to-man", zone: "Zone", press: "Full-court press", switch: "Switch everything" };
@@ -277,8 +277,9 @@
   }
   const fitLabel = f => f >= 0.7 ? "Great fit" : f >= 0.45 ? "Good fit" : f >= 0.25 ? "Stretch" : "Poor fit";
   // Role effect in power points. Unfilled roles are neutral; a clear pecking order eases a ball-dominance clash.
+  const withAuto = (L, assign) => { const a = { ...(assign || {}) }; if (L["6TH"]) a.spark = "6TH"; else delete a.spark; return a; };
   function roleEffect(L, assign) {
-    const notes = []; let v = 0;
+    const notes = []; let v = 0; assign = withAuto(L, assign);
     for (const R of ROLES) {
       const s = assign && assign[R.k]; if (!s || !L[s]) continue;
       const f = roleFit(R.k, L[s]), x = R.w * (f - 0.4) * 0.5;
@@ -295,7 +296,7 @@
   }
   function coachRoles(L) {                         // best-fit player for each role, one role each (Leader can double up)
     const a = {}, used = new Set();
-    for (const R of ROLES.filter(x => !x.stack)) {
+    for (const R of ROLES.filter(x => !x.stack && !x.auto)) {
       const opts = (R.bench ? ["6TH"] : S5).filter(s => L[s] && !used.has(s));
       let best = null, bf = 0.45;
       for (const s of opts) { const f = roleFit(R.k, L[s]); if (f > bf) { bf = f; best = s; } }
@@ -401,7 +402,7 @@
     return game;
   }
   function boxScore(myL, plan, oppPlan, oppL, pts, r) {
-    const roleOf = {}; for (const R of ROLES) if (plan.assign && plan.assign[R.k] && !R.stack) roleOf[plan.assign[R.k]] = R;
+    const asg = withAuto(myL, plan.assign), roleOf = {}; for (const R of ROLES) if (asg[R.k] && !R.stack) roleOf[asg[R.k]] = R;
     const lines = [], my = prof(myL), guard = {};
     const mm = { man: 1, press: 0.7 }[oppPlan.def] || 0;
     if (mm && oppPlan.match) for (const s of S5) if (oppL[s]) guard[oppPlan.match[s]] = oppL[s];

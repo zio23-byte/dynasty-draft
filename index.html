@@ -211,6 +211,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .rl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.6em;gap:8px;align-items:center;font-size:15px}
 .rl select,.mu select{min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
 @media(max-width:560px){.rl{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.rl select{grid-column:1/-1;grid-row:2}.mu{grid-template-columns:minmax(0,1fr)}.mu span{text-align:center}}
+.autor{font-size:15px;padding:0 2px}.autor small{color:var(--mute);font-size:12px}
 .fit{font:700 12px/1.2 "Barlow Condensed",sans-serif;text-align:right;color:var(--mute)}
 .fit.great{color:var(--win)}.fit.good{color:#9be6c3}.fit.str{color:var(--gold)}.fit.poor{color:var(--loss)}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -458,9 +459,9 @@ function sheetRows() {
   const taken = new Set(Object.values(L).map(p => p.pid));
   let rows = P.filter(p => !p.isPrime && p.team === S.cur.team && p.era === S.cur.era && !taken.has(p.pid)).map(p => {
     let show = p, prime = false;
-    if (S.mode === "prime") { const b = PRIME.get(p.pid); if (b && b.ovr > p.ovr + 0.05) { show = b; prime = true; } }
+    if (S.prm) { const b = PRIME.get(p.pid); if (b && b.ovr > p.ovr + 0.05) { show = b; prime = true; } }
     const fits = open.filter(s => DD.fits(show, s));
-    return { base: p, show, prime, ok: fits.length > 0 && (S.mode !== "prime" || prime) };
+    return { base: p, show, prime, ok: fits.length > 0 && (!S.prm || prime) };
   });
   const q = S.q.trim().toLowerCase();
   if (q) rows = rows.filter(x => x.base.name.toLowerCase().includes(q));
@@ -538,10 +539,12 @@ function courtHTML() {
 function bannerHTML() {
   const sp = S.sel != null ? P[S.sel] : null;
   if (S.mode === "trade") return `<div class="banner trade"><span>Trade: tap a player on the court to send him away.</span><button data-act="cancel" type="button">Cancel</button></div>`;
-  if (S.mode === "prime" && !sp) return `<div class="banner prime"><span>Prime: choose a player to upgrade to his best season.</span><button data-act="cancel" type="button">Cancel</button></div>`;
   if (S.move) return `<div class="banner"><span>Moving ${esc(lineup()[S.move].name)}: tap a glowing spot to move him or swap.</span><button data-act="unsel" type="button">Cancel</button></div>`;
   if (sp) return `<div class="banner"><span>Tap a glowing spot on the court for ${esc(sp.name)}${S.selPrime ? " (primed)" : ""}.</span><button data-act="unsel" type="button">Cancel</button></div>`;
-  if (S.mode === "double") return `<div class="banner double"><span>Double pick: ${2 - S.quota}/2 players this round.</span>${S.quota === 2 ? `<button data-act="cancel" type="button">Cancel</button>` : ""}</div>`;
+  const on = [];
+  if (S.dbl) on.push(`Double pick ${2 - S.quota}/2`);
+  if (S.prm) on.push("Prime: the next player you pick gets his best season");
+  if (on.length) return `<div class="banner ${S.prm ? "prime" : "double"}"><span>${on.join(" · ")}</span>${(S.dbl && S.quota === 2) || S.prm ? `<button data-act="cancel" type="button">Cancel</button>` : ""}</div>`;
   return "";
 }
 function renderDraft() {
@@ -602,12 +605,14 @@ function howHTML() {
 function powerBarHTML() {
   const L = lineup(), filled = Object.keys(L).length;
   const can = {
-    double: !S.pu.double && S.cur && DD.open(L).length >= 2 && S.quota === 1 && !S.mode,
-    trade: !S.pu.trade && filled > 0 && !S.mode && S.sel == null,
-    prime: !S.pu.prime && S.cur && !S.mode && S.sel == null
+    // power-ups stack: any unused ones can be switched on in the same round
+    double: !S.pu.double && S.cur && DD.open(L).length >= 2 && S.quota === 1 && !S.dbl && S.mode !== "trade",
+    trade: !S.pu.trade && filled > 0 && S.mode !== "trade" && S.sel == null,
+    prime: !S.pu.prime && S.cur && !S.prm && S.sel == null && S.mode !== "trade"
   };
+  const isOn = { double: S.dbl, prime: S.prm, trade: S.mode === "trade" };
   return `<div class="pbar"><div class="in"><button class="info" data-act="info" type="button" aria-label="About power-ups">i</button>
-    ${Object.entries(PU).map(([k, u]) => `<button class="pu${S.mode === k ? " on" : ""}${S.pu[k] ? " used" : ""}" type="button" data-pu="${k}" ${can[k] || S.mode === k ? "" : "disabled"} aria-label="${u.name}${S.pu[k] ? ", used" : ""}">
+    ${Object.entries(PU).map(([k, u]) => `<button class="pu${isOn[k] ? " on" : ""}${S.pu[k] ? " used" : ""}" type="button" data-pu="${k}" aria-pressed="${!!isOn[k]}" ${can[k] || (isOn[k] && (k !== "double" || S.quota === 2)) ? "" : "disabled"} aria-label="${u.name}${S.pu[k] ? ", used" : ""}">
       ${u.icon}<span class="ct">${S.pu[k] ? 0 : 1}</span>${u.name}</button>`).join("")}</div></div>`;
 }
 function renderResult() {
@@ -687,7 +692,7 @@ function hofEntry() {
   return { id: S.result.id, mode: S.gmode || "classic", at: Date.now(), name: "", w: sea.wins, l: sea.losses, g: g.g, label: g.label, po: poShort(sea),
     champ: !!(sea.playoffs && sea.playoffs.champion), power: +R.power.toFixed(1), notes: R.notes.map(n => [n.v, n.label]),
     players: C.slots.map(s => snapPlayer(s, L[s])), gt: S.result.gt || null,
-    roles: S.assign ? DD.ROLES.filter(R => S.assign[R.k] && L[S.assign[R.k]]).map(R => [R.name, L[S.assign[R.k]].name, DD.fitLabel(DD.roleFit(R.k, L[S.assign[R.k]]))]) : [],
+    roles: S.assign ? DD.ROLES.filter(R => (R.auto ? L["6TH"] : S.assign[R.k] && L[S.assign[R.k]])).map(R => R.auto ? { ...R, slot: "6TH" } : { ...R, slot: S.assign[R.k] }).map(R => [R.name, L[R.slot].name, DD.fitLabel(DD.roleFit(R.k, L[R.slot]))]) : [],
     assign: S.assign ? { ...S.assign } : null };
 }
 const saveBtn = () => inHof(S.result.id) ? `<button class="ghost saved" id="save" type="button" aria-pressed="true">★ In Hall of Fame</button>`
@@ -794,7 +799,10 @@ const SCHEME_HELP = {
 };
 function rolesHTML(L, assign, attr) {
   const opts = (bench, cur) => `<option value="">—</option>` + C.slots.filter(s => L[s] && (!bench || s === "6TH")).map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s === "6TH" ? "6th" : s} · ${esc(L[s].name)}</option>`).join("");
-  return `<div class="roles">${DD.ROLES.map(R => { const cur = assign[R.k], f = cur ? DD.roleFit(R.k, L[cur]) : null;
+  return `<div class="roles">${DD.ROLES.map(R => {
+    if (R.auto) { const p6 = L["6TH"], f6 = p6 ? DD.roleFit(R.k, p6) : null;
+      return `<div class="rl"><span>${R.name}</span><span class="autor">${p6 ? esc(p6.name) : "—"} <small>(whoever is sixth man)</small></span><span class="fit ${f6 == null ? "" : FITC(f6)}">${f6 == null ? "" : DD.fitLabel(f6)}</span></div>`; }
+    const cur = assign[R.k], f = cur ? DD.roleFit(R.k, L[cur]) : null;
     return `<label class="rl"><span>${R.name}</span><select ${attr}="${R.k}" aria-label="${R.name}">${opts(R.bench, cur)}</select><span class="fit ${f == null ? "" : FITC(f)}">${f == null ? "" : DD.fitLabel(f)}</span></label>`; }).join("")}</div>`;
 }
 function scoutHTML(o, me) {
@@ -871,7 +879,11 @@ function renderGauntlet() {
       ${opp ? sideHTML(oname(opp), opp.L, opp.power) : `<div class="side"><h3>???</h3><p class="pw">Spin to draw your ${esc(RUNGS[g.rung].toLowerCase())} opponent.</p></div>`}
     </div>
     ${st ? gm.html : ""}
-    ${opp && !done ? planHTML() + `<div class="actions" style="justify-content:center"><button class="cta" id="gplay" type="button">${st.games.length ? `Play game ${st.games.length + 1}` : "Play the series"}</button>${st.games.length ? "" : `<button class="ghost" id="${g.from === "menu" ? "gquit" : "gback"}" type="button">Quit the run</button>`}</div>` : ""}
+    ${opp && !done && g.coachIt ? planHTML() + `<div class="actions" style="justify-content:center"><button class="cta" id="gplay" type="button">${st.games.length ? `Play game ${st.games.length + 1}` : "Play the series"}</button>${st.games.length ? "" : `<button class="ghost" id="${g.from === "menu" ? "gquit" : "gback"}" type="button">Quit the run</button>`}</div>` : ""}
+    ${opp && !done && !g.coachIt ? `<div class="actions" style="justify-content:center">${st.games.length
+      ? `<button class="cta" id="gplay" type="button">Keep going</button><button class="cta alt" id="gcoach" type="button">Adjust the plan</button>`
+      : `<button class="cta" id="gplay" type="button">Quick play</button><button class="cta alt" id="gcoach" type="button">Coach it</button><button class="ghost" id="${g.from === "menu" ? "gquit" : "gback"}" type="button">Quit the run</button>`}</div>
+      <p class="sub">${st.games.length ? `Down ${st.w}-${st.l}? Adjust your plan, or keep going with the current one.` : (g.lastPlan ? "Quick play uses your last plan, matched up for this opponent." : "Quick play uses Coach's pick. Coach it to set the game plan yourself.")}</p>` : ""}
     ${done ? `<div style="animation:gin .4s both;animation-delay:${after}s">
       <p class="verdict ${g.champ ? "g" : st.w === 4 ? "w" : "l"}">${g.champ ? "GAUNTLET CHAMPIONS" : st.w === 4 ? `WON ${st.w}-${st.l}` : `LOST ${st.w}-${st.l}`}</p>
       ${g.badge ? `<p style="text-align:center"><span class="badge">★ Coaching win: you started as the underdog${showOdds() ? ` (${g.odds0}%)` : ""}</span></p>` : ""}
@@ -882,6 +894,19 @@ function renderGauntlet() {
 }
 function renderRoles() {
   const L = lineup(), re = DD.roleEffect(L, S.assign), v = Math.round(ROLE_SCALE * (re.v - ROLE_BASE) * 10) / 10;
+  if (!S.coachIt) {
+    app.innerHTML = `<section class="rolesbox menu" style="padding-top:12px">
+      <div style="text-align:center"><span class="modechip classic">CLASSIC MODE</span></div>
+      <h1 style="font-size:clamp(38px,10vw,60px)">DRAFT<br><span>COMPLETE</span></h1>
+      <p class="tagline">Play the season now with Coach's pick, or set your own roles and lineup first.</p>
+      <div class="modes">
+        <button class="mode classic" type="button" id="qplay"><span><b>QUICK PLAY</b><span>Coach's pick roles, lineup as drafted. Straight to the season.</span></span></button>
+        <button class="mode gaunt" type="button" id="qcoach"><span><b>COACH IT</b><span>Choose who leads, scores and runs the offence, and swap your lineup.</span></span></button>
+      </div>
+      <p class="hint" style="text-align:center;margin-top:14px">Settings has <b>Always quick play</b> if you'd rather skip this step.</p>
+    </section>`;
+    return;
+  }
   app.innerHTML = `<section class="rolesbox">
     <div style="text-align:center"><span class="modechip classic">CLASSIC MODE</span></div>
     <h1>SET YOUR ROLES</h1>
@@ -980,16 +1005,17 @@ function doSpin() {
 function place(slot) {
   const p = P[S.sel];
   S.ids[slot] = p.id;
-  if (S.selPrime) S.pu.prime = 1;
-  if (S.mode === "double") S.pu.double = 1;
-  if (S.mode === "prime") S.mode = null;
+  if (S.selPrime) { S.pu.prime = 1; S.prm = false; }
+  if (S.dbl) S.pu.double = 1;
   S.sel = null; S.selPrime = false; S.quota--; S.showCourt = false;
   if (!DD.open(lineup()).length) {
     if (S.gmode === "gauntlet") { finish(); return; }
-    S.phase = "roles"; S.assign = DD.coachRoles(lineup()); S.mode = null; return;
+    S.phase = "roles"; S.assign = DD.coachRoles(lineup()); S.mode = null; S.dbl = S.prm = false; S.coachIt = false;
+    if (load("dd-quick")) finish();                   // always quick play: Coach's pick, straight to the season
+    return;
   }
-  if (S.quota <= 0) { S.cur = null; S.quota = 1; S.mode = null; }
-  else if (!DD.pool(P, lineup(), S.cur.team, S.cur.era).length) { S.cur = null; S.quota = 1; S.mode = null; toast("No one left in this spin for your open spots. Spin again."); }
+  if (S.quota <= 0) { S.cur = null; S.quota = 1; S.dbl = false; S.prm = false; }
+  else if (!DD.pool(P, lineup(), S.cur.team, S.cur.era).length) { S.cur = null; S.quota = 1; S.dbl = false; S.prm = false; toast("No one left in this spin for your open spots. Spin again."); }
 }
 function finish() {
   const L = lineup(), rating = DD.rate(L);
@@ -1017,6 +1043,7 @@ function showSettings() {
     <div class="set">
       <button type="button" id="sound" aria-pressed="${SFX.on}"><span>Sound</span><b class="snd">${ICON_SND(SFX.on)}&nbsp;${SFX.on ? "On" : "Off"}</b></button>
       <button type="button" id="details" aria-pressed="${view === "detailed"}"><span>Show advanced stats and roles</span><b>${view === "detailed" ? "On" : "Off"}</b></button>
+      <button type="button" id="quickbtn" aria-pressed="${!!load("dd-quick")}"><span>Always quick play (skip roles in Classic)</span><b>${load("dd-quick") ? "On" : "Off"}</b></button>
       <button type="button" id="oddsbtn" aria-pressed="${showOdds()}"><span>Show coaching odds (Gauntlet)</span><b>${showOdds() ? "On" : "Off"}</b></button>
       <button type="button" id="openhof"><span>Hall of Fame (saved teams)</span><b>›</b></button>
       <button type="button" data-act="info"><span>How power-ups work</span><b>›</b></button>
@@ -1028,7 +1055,7 @@ function showSettings() {
 }
 function showInfo() {
   document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="pt">
-    <h3 id="pt">Power-ups</h3><p>Each one works once per game.</p>
+    <h3 id="pt">Power-ups</h3><p>Each one works once per game, and you can stack them in the same round: Double pick with Prime gives you two picks with one upgraded to his best season; Trade first to open a spot. Prime goes to the next player you pick.</p>
     ${Object.values(PU).map(u => `<p><b>${u.name}</b>: ${u.help}</p>`).join("")}
     <p><b>Respins</b>: ${C.respins.team} team and ${C.respins.era} era respins for the whole draft, so save them for when you need them.</p>
     <button class="cta" data-act="close" type="button">Got it</button></div></div>`;
@@ -1070,8 +1097,7 @@ document.body.addEventListener("click", e => {
     const pool = DD.gauntletPool(P, S.gt.rung), o = pool[Math.floor(r() * pool.length)]; buzz(15);
     animateOpp(o, () => { const g = S.gt, me = gtLineup();
       g.opp = o.id; g.plan = DD.coachPlan(me, o.L, g.lastPlan); g.oplan = DD.coachPlan(o.L, me);
-      g.st = DD.newSeries(meSide(), opSide()); g.odds0 = null; g.badge = false; render();
-      if (!load("dd-tips")) showTips(); }); return;
+      g.st = DD.newSeries(meSide(), opSide()); g.odds0 = null; g.badge = false; g.coachIt = false; render(); }); return;
   }
   if (b.id === "gplay") {
     const g = S.gt, st = g.st, me = meSide(), op = opSide(), o = oppById(g.opp);
@@ -1103,27 +1129,36 @@ document.body.addEventListener("click", e => {
     else swapPlayers(S.ids, a, k, S.assign);
     SFX.place(); buzz(15); render(); return;
   }
+  if (b.id === "gcoach") { S.gt.coachIt = true; SFX.pop(); render(); if (!load("dd-tips")) showTips(); return; }
+  if (b.id === "qplay") { finish(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "qcoach") { S.coachIt = true; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "quickbtn") { store("dd-quick", !load("dd-quick")); showSettings(); return; }
   if (b.dataset.def) { S.gt.plan.def = b.dataset.def; SFX.pop(); render(); return; }
   if (b.dataset.pace) { S.gt.plan.pace = b.dataset.pace; SFX.pop(); render(); return; }
   if (b.id === "coachpick") { const o = oppById(S.gt.opp); S.gt.plan = DD.coachPlan(gtLineup(), o.L, null); SFX.ding(); render(); return; }
   if (b.id === "ccoach") { S.assign = DD.coachRoles(lineup()); SFX.ding(); render(); return; }
   if (b.id === "playseason") { finish(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "backcourt") { S.phase = "draft"; render(); return; }
-  if (b.id === "gnext") { const g = S.gt; g.hist.push({ opp: g.opp, w: g.st.w, l: g.st.l, badge: g.badge }); g.rung++; g.opp = null; g.st = null; g.plan = null; g.oplan = null; g.badge = false; render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
+  if (b.id === "gnext") { const g = S.gt; g.hist.push({ opp: g.opp, w: g.st.w, l: g.st.l, badge: g.badge }); g.rung++; g.opp = null; g.st = null; g.plan = null; g.oplan = null; g.badge = false; g.coachIt = false; render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return; }
   if (b.id === "gagain") { gtStart(S.gt.ids, S.gt.src, S.gt.lastPlan && S.gt.lastPlan.assign); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gback" && S.gt.from === "menu") { S = fresh("gauntlet"); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gquit") { if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to quit"; return; } S = fresh("gauntlet"); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gnew") { S = fresh("gauntlet"); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "gback") { S.phase = S.gt.from === "result" && S.result ? "result" : "draft"; S.gt = null; render(); window.scrollTo({ top: 0 }); return; }
-  if (act === "cancel") { if (S.mode === "double" && S.quota === 2) S.quota = 1; S.mode = null; S.sel = null; S.selPrime = false; render(); return; }
+  if (act === "cancel") {
+    if (S.mode === "trade") S.mode = null;
+    else { if (S.dbl && S.quota === 2) { S.dbl = false; S.quota = 1; } S.prm = false; }
+    S.sel = null; S.selPrime = false; render(); return;
+  }
   if (act === "unsel") { S.sel = null; S.selPrime = false; S.move = null; render(); return; }
   if (act === "court") { S.showCourt = !S.showCourt; render(); return; }
   if (b.id === "spin") { buzz(15); doSpin(); return; }
   if (b.dataset.pu) {
     const k = b.dataset.pu;
-    if (S.mode === k) { if (k === "double" && S.quota === 2) S.quota = 1; S.mode = null; S.sel = null; render(); return; }
-    S.mode = k; S.sel = null; S.selPrime = false; SFX.power(k); buzz(12);
-    if (k === "double") S.quota = 2;
+    if (k === "trade") { if (S.mode === "trade") { S.mode = null; render(); return; } S.mode = "trade"; S.sel = null; S.selPrime = false; }
+    else if (k === "double") { if (S.dbl) { if (S.quota === 2) { S.dbl = false; S.quota = 1; } render(); return; } S.dbl = true; S.quota = 2; }
+    else if (k === "prime") { if (S.prm) { S.prm = false; S.sel = null; S.selPrime = false; render(); return; } S.prm = true; S.sel = null; S.selPrime = false; }
+    SFX.power(k); buzz(12);
     render();
     if (k === "trade") window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     return;
@@ -1193,6 +1228,7 @@ function start(data) {
   S = data && data.S && data.S.v === P.length ? data.S : null;
   if (!S) { S = load("dd-state"); if (!S || S.v !== P.length || !S.pu || (S.phase === "result" && !S.result)) S = fresh(); }
   if (S.phase === "gauntlet" && (!S.gt || C.slots.some(k => !P[S.gt.ids[k]]) || (S.gt.opp && !S.gt.st))) { S.phase = S.result ? "result" : "draft"; S.gt = null; }
+  if (S.mode === "double") { S.dbl = true; S.mode = null; } else if (S.mode === "prime") { S.prm = true; S.mode = null; }
   if (S.phase === "roles" && !S.assign) S.assign = DD.coachRoles(lineup());
   if (S.gt && S.gt.opp && S.gt.plan && !S.gt.plan.match) { const o = oppById(S.gt.opp); if (o) { S.gt.plan = DD.coachPlan(gtLineup(), o.L, S.gt.plan); S.gt.oplan = DD.coachPlan(o.L, gtLineup()); } }
   S.lsel = null;
