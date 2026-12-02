@@ -230,6 +230,17 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .badge{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:99px;background:#3b2f0f;color:var(--gold);font:700 14px "Barlow Condensed",sans-serif}
 .rolesbox{max-width:720px;margin:14px auto 0}
 .rolesbox h1{font:clamp(32px,8vw,48px)/1 Anton,Impact,sans-serif;text-align:center;margin:8px 0 4px}
+.lu6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.lu6 button{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;text-align:left;min-height:46px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:14px;line-height:1.2}
+.lu6 button .ps{font:15px/1 Anton,Impact,sans-serif;color:var(--orange)}
+.lu6 button em{grid-column:2;font:600 11px Barlow,sans-serif;font-style:normal;color:var(--gold)}
+.lu6 button.on{border-color:var(--purple2);box-shadow:0 0 0 2px #8b3dff66}
+.mus{display:grid;gap:6px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;align-items:center;font-size:14px}
+.mrow b{font:15px Anton,Impact,sans-serif;color:var(--orange);font-weight:400;margin-right:4px}
+.mrow select{min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
+.mrow em{grid-column:1/-1;font-style:normal;color:var(--gold);font-size:13px;margin-top:-2px}
+@media(max-width:560px){.mrow{grid-template-columns:minmax(0,1fr)}}
 /* main menu */
 .logo{background:none;border:0;padding:0;color:inherit}
 .menu{max-width:560px;margin:0 auto;padding:clamp(18px,6vh,56px) 0 20px;text-align:center}
@@ -584,7 +595,7 @@ function howHTML() {
   <p><b>Impact</b>: Win Shares per 48 minutes and Box Plus/Minus for that stint. Each stint leans on the player's best four seasons there (other seasons count about a third), so a decade card reflects his peak more than his rookie or farewell years. BPM did not exist before 1973-74, so it is estimated from WS/48 (shown with ~).</p>
   <p><b>Pedigree</b>: All-Star selections, All-NBA (1st, 2nd and 3rd team), All-Defense (1st and 2nd team), MVPs, Finals MVPs, DPOYs and rings earned during that run with that team, so 90s Dirk has none and 2010s Dirk has his ring and Finals MVP. Rings count fully for stars but only about 10% for role players.</p>
   <p><b>Chemistry</b>: it's about fit, not star count, and it was tested against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters: almost every real team has a decent passer and shot-blocker, so you're only penalised when your five are thinner than nearly any real team, and an elite one earns a modest bonus. Spacing comes from shooters. Perimeter defence is graded by defensive box plus/minus: stoppers earn a bonus, average guards and wings cost nothing. Your sixth man covers part of whatever the starters lack. Stars coexist when they can play off the ball: a lineup only clashes with several ball-dominant scorers who can't shoot. Glue guys (low usage, team much better with them on the floor), leaders (multiple-time All-Stars on 60%+ winning teams) and closers (Finals MVP or Clutch Player of the Year) help, and real teammates get a bonus only if they actually played together.</p>
-  <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. In the Gauntlet you also pick a defence (man, zone, press or switch), one key matchup and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
+  <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. You can also swap your lineup there, sixth man included; playing someone out of position is allowed but costs power. In the Gauntlet you also pick a defence (man, zone, press or switch), who guards who (five matchups, position against position by default; they only apply in man or press) and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
   <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes, less for a single lockout- or COVID-shortened season), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
 }
@@ -616,7 +627,7 @@ function renderResult() {
       <div><h2 class="h">Your lineup</h2><ul class="lu">${C.slots.map(s => { const p = L[s];
         return `<li><span class="ps">${s === "6TH" ? "6th" : s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(tname(p.team, p.era))} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)} · ${STATS.map(([k]) => f1(p[k])).join(" / ")}</span></span><span class="v">${f1(p.ovr)}</span></li>`; }).join("")}</ul>
         <h2 class="h" style="margin-top:22px">Power breakdown</h2>
-        ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].concat(R.roles != null ? [["Roles", R.roles]] : []).map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
+        ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].concat(R.roles != null ? [["Roles", R.roles]] : []).concat(R.oop ? [["Out of position", R.oop]] : []).map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
       <div><h2 class="h">Chemistry report</h2><ul class="chem">${R.notes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul>
         ${R.roleNotes && R.roleNotes.length ? `<h2 class="h" style="margin-top:18px">Your roles</h2><ul class="chem">${R.roleNotes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul><p class="hint">Measured against Coach's pick, which scores about zero.</p>` : ""}</div>
     </div>
@@ -733,11 +744,25 @@ const ROLE_BASE = 2.9, ROLE_SCALE = 1.6;   // Coach's pick roles on a typical te
 const meSide = () => ({ L: gtLineup(), base: S.gt.power, plan: S.gt.plan });
 const opSide = () => { const o = oppById(S.gt.opp); return { L: o.L, base: o.power, plan: S.gt.oplan }; };
 const sover = st => st && (st.w === 4 || st.l === 4);
+const powerOf = L => DD.rate(L).power + DD.outOfPosition(L).v;
+// Swap two of your players; roles follow the player, matchups stay with the position
+function swapPlayers(ids, a, b, assign) {
+  [ids[a], ids[b]] = [ids[b], ids[a]];
+  if (assign) for (const k in assign) {
+    if (k === "spark") continue;                       // the sixth-man spark is whoever comes off the bench
+    if (assign[k] === a) assign[k] = b; else if (assign[k] === b) assign[k] = a;
+  }
+}
+function lineupHTML(L, sel) {
+  return `<div class="lu6">${C.slots.map(s => { const p = L[s], oop = s !== "6TH" && !p.pos.includes(s);
+    return `<button type="button" data-lswap="${s}" class="${sel === s ? "on" : ""}" aria-pressed="${sel === s}"><span class="ps">${s === "6TH" ? "6th" : s}</span><span>${esc(p.name)}</span>${oop ? `<em>out of position</em>` : ""}</button>`; }).join("")}</div>
+    <p class="hint">${sel ? `Now tap who ${esc(last(L[sel].name))} swaps with.` : "Tap two players to swap them, including your sixth man. Out of position is allowed but costs you."}</p>`;
+}
 const gtTag = g => (g.champ ? "Gauntlet champions" : `cleared ${g.cleared} of 5, out in the ${RUNGS[g.cleared].toLowerCase()}`) + (g.coachWins ? ` · ${g.coachWins} coaching win${g.coachWins > 1 ? "s" : ""}` : "");
 function gtStart(ids, src, assign) {
   const L = {}; for (const s of C.slots) L[s] = P[ids[s]];
   const prevAssign = assign || (S.gt && S.gt.lastPlan && S.gt.lastPlan.assign) || (S.result && S.result.id === src && S.assign) || null;
-  S.gt = { ids, src, from: S.phase === "gauntlet" ? (S.gt && S.gt.from) || "result" : S.phase, power: DD.rate(L).power, rung: 0, opp: null, series: null, odds: null, hist: [], done: false, champ: false,
+  S.gt = { ids, src, from: S.phase === "gauntlet" ? (S.gt && S.gt.from) || "result" : S.phase, power: powerOf(L), rung: 0, opp: null, series: null, odds: null, hist: [], done: false, champ: false,
     plan: null, oplan: null, st: null, odds0: null, coachWins: 0, badge: false, lastPlan: prevAssign ? { assign: { ...prevAssign }, def: "man", pace: "half" } : null };
   S.phase = "gauntlet"; S.mode = null;
 }
@@ -762,7 +787,7 @@ function oppStrip(o) {
 }
 const FITC = f => f >= 0.7 ? "great" : f >= 0.45 ? "good" : f >= 0.25 ? "str" : "poor";
 const SCHEME_HELP = {
-  man: "Everyone guards a man. Solid against anything, and your key matchup counts in full.",
+  man: "Everyone guards a man. Solid against anything, and your five matchups count in full.",
   zone: "Hides your weakest defender and packs the paint. Shooters and offensive rebounders punish it.",
   press: "Pressure the ball full-court. Great with quick perimeter defenders against shaky ball-handlers, but it tires your team after a couple of games.",
   switch: "Switch every screen. Needs players who can guard several positions; dominant post scorers and isolation stars hunt the mismatches."
@@ -796,21 +821,23 @@ function planHTML() {
     for (const d of Object.keys(DD.PACES)) deltas["pace:" + d] = DD.coachOdds({ ...M, plan: { ...pl, pace: d } }, O, 300, started ? st : null) - odds;
   }
   const dl = k => deltas && deltas[k] ? `<small>${deltas[k] > 0 ? "+" : ""}${deltas[k]}%</small>` : deltas ? `<small>±0</small>` : "";
-  const S5 = ["PG", "SG", "SF", "PF", "C"], stopP = me[pl.stop], tgtP = o.L[pl.target];
-  const gap = stopP && tgtP ? Math.min(...stopP.pos.flatMap(x => tgtP.pos.map(y => Math.abs(S5.indexOf(x) - S5.indexOf(y))))) : 0;
-  const op = g.oplan;
+  const S5 = ["PG", "SG", "SF", "PF", "C"], op = g.oplan;
+  const key = pl.assign.scorer || S5.reduce((a, x) => (me[x].adj.pts > me[a].adj.pts ? x : a), "PG");
+  const onKey = (op.def === "man" || op.def === "press") && op.match ? S5.find(d => op.match[d] === key) : null;
   return `<section class="plan" aria-label="Game plan">
     <h3>Scouting report <small>${esc(oname(o))}</small></h3>${scoutHTML(o, me)}
-    <p class="theyplay">They're playing <b>${esc(DD.SCHEMES[op.def].toLowerCase())}</b>, ${esc(last(o.L[op.stop].name))} on ${esc(last(me[op.target].name))}, ${op.pace === "push" ? "pushing the pace" : "in the half-court"}.</p>
+    <p class="theyplay">They're playing <b>${esc(DD.SCHEMES[op.def].toLowerCase())}</b>${onKey && o.L[onKey] ? `, ${esc(last(o.L[onKey].name))} on ${esc(last(me[key].name))}` : ""}, ${op.pace === "push" ? "pushing the pace" : "in the half-court"}.</p>
     <h3>${started ? `Adjust your plan <small>series ${st.w}-${st.l}</small>` : "Assignments"}</h3>
     ${rolesHTML(me, pl.assign, "data-arole")}
+    <h3>Lineup <small>power ${f1(g.power)}${DD.outOfPosition(me).v ? ` · ${f1(DD.outOfPosition(me).v)} out of position` : ""}</small></h3>
+    ${lineupHTML(me, S.lsel)}
     <h3>Defence</h3>
     <div class="seg">${Object.entries(DD.SCHEMES).map(([k, n]) => `<button type="button" data-def="${k}" aria-pressed="${pl.def === k}">${n === "Full-court press" ? "Press" : n === "Switch everything" ? "Switch" : n === "Man-to-man" ? "Man" : n}${dl("def:" + k)}</button>`).join("")}</div>
     <p class="hint">${SCHEME_HELP[pl.def]}${pl.def === "press" && st.myPress >= 2 ? ` <b>You've pressed ${st.myPress} straight games: your legs are going.</b>` : ""}</p>
-    <h3>Key matchup</h3>
-    <div class="mu"><select data-stop aria-label="Your defender">${S5.filter(x => me[x]).map(x => `<option value="${x}" ${pl.stop === x ? "selected" : ""}>${esc(me[x].name)}</option>`).join("")}</select><span>guards</span>
-      <select data-target aria-label="Their player">${S5.filter(x => o.L[x]).map(x => `<option value="${x}" ${pl.target === x ? "selected" : ""}>${esc(o.L[x].name)}</option>`).join("")}</select></div>
-    ${gap >= 2 ? `<p class="warn">Size mismatch: ${esc(last(stopP.name))} and ${esc(last(tgtP.name))} play very different positions.</p>` : ""}
+    <h3>Matchups</h3>
+    ${pl.def === "man" || pl.def === "press" ? `<div class="mus">${S5.filter(x => me[x]).map(x => { const A = o.L[pl.match[x]], gp = A ? Math.min(...me[x].pos.flatMap(a => A.pos.map(b => Math.abs(S5.indexOf(a) - S5.indexOf(b))))) : 0;
+      return `<label class="mrow"><span><b>${x}</b>${esc(me[x].name)} guards</span><select data-mt="${x}" aria-label="${esc(me[x].name)} guards">${S5.filter(t => o.L[t]).map(t => `<option value="${t}" ${pl.match[x] === t ? "selected" : ""}>${t} · ${esc(o.L[t].name)}</option>`).join("")}</select>${gp >= 2 ? `<em>Size mismatch: very different positions</em>` : ""}</label>`; }).join("")}</div>`
+      : `<p class="hint">${pl.def === "zone" ? "In a zone" : "When you switch everything"}, nobody has a fixed man, so matchups don't apply. Your matchups are kept for when you go back to man or press.</p>`}
     <h3>Pace</h3>
     <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}${dl("pace:" + k)}</button>`).join("")}</div>
     <div class="planbar"><button class="ghost" id="coachpick" type="button">Coach's pick</button>${odds != null ? `<span class="od">Series odds ${odds}%</span>` : ""}</div>
@@ -859,7 +886,8 @@ function renderRoles() {
     <div style="text-align:center"><span class="modechip classic">CLASSIC MODE</span></div>
     <h1>SET YOUR ROLES</h1>
     <p class="sub">Who leads, who scores, who runs the offence. Good fits help your season a little; bad ones cost you. Coach's pick is already filled in.</p>
-    <div class="plan">${rolesHTML(L, S.assign, "data-crole")}
+    <div class="plan"><h3>Lineup <small>${DD.outOfPosition(L).v ? `${f1(DD.outOfPosition(L).v)} out of position` : "everyone in position"}</small></h3>${lineupHTML(L, S.lsel)}
+      <h3>Roles</h3>${rolesHTML(L, S.assign, "data-crole")}
       <div class="planbar"><button class="ghost" id="ccoach" type="button">Coach's pick</button><span class="od">Roles ${v > 0 ? "+" : ""}${f1(v)}</span></div></div>
     <div class="actions" style="justify-content:center"><button class="cta" id="playseason" type="button">Play the season</button></div>
   </section>`;
@@ -869,7 +897,7 @@ function showTips() {
   document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="tt">
     <h3 id="tt">Coaching the Gauntlet</h3>
     <p><b>Assignments</b>: give your players jobs. Fit comes from their real profile, so Iverson suits primary scorer far better than floor general.</p>
-    <p><b>Defence and matchup</b>: read the scouting report. A zone works against teams without shooters; a press against shaky ball-handlers; switching needs versatile defenders. Put a defender who can match his size on their star.</p>
+    <p><b>Defence and matchup</b>: read the scouting report. A zone works against teams without shooters; a press against shaky ball-handlers; switching needs versatile defenders. Each of your starters guards his opposite number by default; move your best defender onto their star, but watch for size mismatches. You can also swap your lineup, sixth man included.</p>
     <p><b>Adjust after a loss</b>: each game tells you why it went the way it did. Lose one and you can change the plan; they'll change theirs when they lose. Odds can be shown in settings.</p>
     <button class="cta" data-act="close" type="button">Let's go</button></div></div>`;
 }
@@ -969,6 +997,8 @@ function finish() {
     const re = DD.roleEffect(L, S.assign); rating.roles = Math.round(ROLE_SCALE * (re.v - ROLE_BASE) * 10) / 10; rating.roleNotes = re.notes;
     rating.power += rating.roles;
   }
+  const oop = DD.outOfPosition(L);
+  if (oop.v) { rating.oop = oop.v; rating.power += oop.v; rating.roleNotes = (rating.roleNotes || []).concat(oop.notes); }
   const season = DD.season(rating.power, r);
   S.result = { id: Date.now(), rating, season }; S.phase = "result"; S.mode = null;
   if (S.gmode === "gauntlet") { gtStart({ ...S.ids }, S.result.id); S.gt.from = "menu"; SFX.power("double"); return; }
@@ -1065,6 +1095,14 @@ document.body.addEventListener("click", e => {
     if (sover(st)) setTimeout(() => SFX.result(g.champ ? 82 : st.w === 4 ? 60 : 20), reduced ? 0 : nNew * 500 + 200);
     return;
   }
+  if (b.dataset.lswap) {
+    const k = b.dataset.lswap;
+    if (!S.lsel || S.lsel === k) { S.lsel = S.lsel === k ? null : k; SFX.pop(); render(); return; }
+    const a = S.lsel; S.lsel = null;
+    if (S.phase === "gauntlet") { swapPlayers(S.gt.ids, a, k, S.gt.plan && S.gt.plan.assign); S.gt.power = powerOf(gtLineup()); }
+    else swapPlayers(S.ids, a, k, S.assign);
+    SFX.place(); buzz(15); render(); return;
+  }
   if (b.dataset.def) { S.gt.plan.def = b.dataset.def; SFX.pop(); render(); return; }
   if (b.dataset.pace) { S.gt.plan.pace = b.dataset.pace; SFX.pop(); render(); return; }
   if (b.id === "coachpick") { const o = oppById(S.gt.opp); S.gt.plan = DD.coachPlan(gtLineup(), o.L, null); SFX.ding(); render(); return; }
@@ -1142,8 +1180,7 @@ document.addEventListener("change", e => {
   const d = e.target.dataset || {};
   if (d.arole) { setRole(S.gt.plan.assign, d.arole, e.target.value); SFX.pop(); render(); return; }
   if (d.crole) { setRole(S.assign, d.crole, e.target.value); SFX.pop(); render(); return; }
-  if ("stop" in d) { S.gt.plan.stop = e.target.value; SFX.pop(); render(); return; }
-  if ("target" in d) { S.gt.plan.target = e.target.value; SFX.pop(); render(); return; }
+  if (d.mt) { S.gt.plan.match = DD.putOn(S.gt.plan.match, d.mt, e.target.value); SFX.pop(); render(); return; }
   if (!d.name) return;
   const list = hofList(), x = list.find(q => q.id === +e.target.dataset.name);
   if (x) { x.name = e.target.value.trim().slice(0, 40); hofSave(list); toast("Name saved");
@@ -1157,6 +1194,8 @@ function start(data) {
   if (!S) { S = load("dd-state"); if (!S || S.v !== P.length || !S.pu || (S.phase === "result" && !S.result)) S = fresh(); }
   if (S.phase === "gauntlet" && (!S.gt || C.slots.some(k => !P[S.gt.ids[k]]) || (S.gt.opp && !S.gt.st))) { S.phase = S.result ? "result" : "draft"; S.gt = null; }
   if (S.phase === "roles" && !S.assign) S.assign = DD.coachRoles(lineup());
+  if (S.gt && S.gt.opp && S.gt.plan && !S.gt.plan.match) { const o = oppById(S.gt.opp); if (o) { S.gt.plan = DD.coachPlan(gtLineup(), o.L, S.gt.plan); S.gt.oplan = DD.coachPlan(o.L, gtLineup()); } }
+  S.lsel = null;
   render();
 }
 setInterval(() => S && store("dd-state", S), 2000);

@@ -327,6 +327,14 @@
   }
   const PROF = new WeakMap();
   const prof = L => { let p = PROF.get(L); if (!p) { p = profile(L); PROF.set(L, p); } return p; };
+  // Playing someone out of position (allowed in the game plan) costs power: one spot over a little, further a lot
+  function outOfPosition(L) {
+    const notes = []; let v = 0;
+    for (const s of S5) { const p = L[s]; if (!p || p.pos.includes(s)) continue;
+      const gap = Math.min(...p.pos.map(x => Math.abs(PIX[x] - PIX[s]))), x = gap >= 2 ? -3.5 : -1.5;
+      v += x; notes.push({ v: x, label: `${lastName(p)} out of position at ${s}` }); }
+    return { v, notes };
+  }
   function posGap(a, b) { let m = 9; for (const x of a.pos) for (const y of b.pos) m = Math.min(m, Math.abs(PIX[x] - PIX[y])); return m; }
   // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
   // press = consecutive games already pressed (fatigue builds after two).
@@ -335,31 +343,39 @@
     let sc = 0;
     if (plan.def === "zone") sc = 0.6 + cl(0.6 * me.hide, 0, 1.8) - 1.7 * (op.shooters - 1.5) - (op.rebound ? 0.8 : 0);
     else if (plan.def === "press") sc = 1.0 * me.stoppers + 3 * (me.steal - 1.15) - 0.6 * (op.handle - 6) - 0.8 - 1.1 * Math.max(0, press - 2);
-    else if (plan.def === "switch") sc = 3 * (me.vers - 1.85) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
+    else if (plan.def === "switch") sc = 3 * (me.vers - 1.75) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
     parts.scheme = cl(sc, -5, 4);
-    const S = myL[plan.stop], T = oppL[plan.target];
+    // Five matchups (man and press only; a zone or a switching defence has no fixed assignments)
     let mu = 0;
-    if (S && T) {
-      const mult = { man: 1, switch: 0.6, press: 0.7, zone: 0.3 }[plan.def] || 1;
-      const threat = cl((T.adj.pts - 12) / 14, 0.2, 1.3), gap = posGap(S, T);
-      mu = mult * (0.8 * (dsc(S) - me.avgD) * threat - (gap >= 2 ? 1.5 : gap === 1 ? 0.3 : 0));
-      if (oppAssign && oppAssign.scorer === plan.target) mu *= 1.25;      // keying on their primary scorer
+    const mult = { man: 1, press: 0.7 }[plan.def] || 0;
+    if (mult && plan.match) for (const s of S5) {
+      const D = myL[s], A = oppL[plan.match[s]]; if (!D || !A) continue;
+      const threat = cl((A.adj.pts - 12) / 14, 0.2, 1.3), gap = posGap(D, A);
+      let x = 0.5 * (dsc(D) - me.avgD) * threat - (gap >= 2 ? 1.2 : gap === 1 ? 0.25 : 0);
+      if (oppAssign && oppAssign.scorer === plan.match[s]) x *= 1.25;      // keying on their primary scorer
+      mu += mult * x;
     }
-    parts.match = cl(mu, -2.5, 2);
+    parts.match = cl(mu, -3, 2.5);
     parts.pace = cl(plan.pace === "push" ? 0.35 * (me.trans - op.trans) : 0.4 * (me.halfc - op.halfc), -2, 2);
     parts.roles = roleEffect(myL, plan.assign).v;
     const v = cl(COACH * (parts.scheme + parts.match + parts.pace) + parts.roles, -8, 8);
     return { v, parts };
   }
+  const defaultMatch = () => { const m = {}; for (const s of S5) m[s] = s; return m; };     // your PG guards their PG, and so on
+  // Put defender (my slot) on their player (their slot); whoever had him takes the defender's old man
+  function putOn(match, mine, theirs) {
+    const m = { ...match }, other = S5.find(s => m[s] === theirs), old = m[mine];
+    if (other && other !== mine) m[other] = old; m[mine] = theirs; return m;
+  }
   // Coach's pick: best-fit roles, sensible matchup and pace, man-to-man. The safe default, not the optimum.
   function coachPlan(L, oppL, prev) {
     const me = prof(L), op = prof(oppL);
     const target = S5.find(s => oppL[s] === op.top);
-    const plan = { assign: prev && prev.assign ? { ...prev.assign } : coachRoles(L), def: prev ? prev.def : "man", target, stop: null, pace: "half" };
-    // best on-paper defender on their top scorer; whether the size matchup works is the coach's call
+    const plan = { assign: prev && prev.assign ? { ...prev.assign } : coachRoles(L), def: prev ? prev.def : "man", match: null, pace: "half" };
+    plan.match = defaultMatch(L, oppL);
     const T = oppL[target], fitsSize = s => !T || posGap(L[s], T) <= 1;
     const cands = S5.filter(s => L[s] && fitsSize(s)), pool = cands.length ? cands : S5.filter(s => L[s]);
-    plan.stop = pool.reduce((a, s) => (dsc(L[s]) > dsc(L[a]) ? s : a), pool[0]);
+    plan.match = putOn(plan.match, pool.reduce((a, s) => (dsc(L[s]) > dsc(L[a]) ? s : a), pool[0]), target);
     plan.pace = prev ? prev.pace : "half";
     return plan;
   }
@@ -386,12 +402,14 @@
   }
   function boxScore(myL, plan, oppPlan, oppL, pts, r) {
     const roleOf = {}; for (const R of ROLES) if (plan.assign && plan.assign[R.k] && !R.stack) roleOf[plan.assign[R.k]] = R;
-    const S = oppL[oppPlan.stop], lines = [], my = prof(myL);
+    const lines = [], my = prof(myL), guard = {};
+    const mm = { man: 1, press: 0.7 }[oppPlan.def] || 0;
+    if (mm && oppPlan.match) for (const s of S5) if (oppL[s]) guard[oppPlan.match[s]] = oppL[s];
     for (const s of CONFIG.slots) {
       const p = myL[s]; if (!p) continue;
       const R = roleOf[s], bench = s === "6TH";
       let w = Math.max(2, p.adj.pts) * (R ? R.use : 1) * (bench ? 0.55 : 1) * Math.exp(0.28 * gauss(r));
-      if (S && s === oppPlan.target) w *= cl(1 - 0.06 * dsc(S) - (posGap(S, p) >= 2 ? -0.12 : 0), 0.7, 1.15);
+      const D = guard[s]; if (D) w *= cl(1 - mm * (0.05 * dsc(D) - (posGap(D, p) >= 2 ? 0.12 : 0)), 0.72, 1.18);
       if (oppPlan.def === "zone") w *= has(p, "S") ? (my.shooters >= 3 ? 1.1 : 1.04) : (p.pos.includes("C") ? 0.9 : 1);
       lines.push({ s, p, w });
     }
@@ -407,19 +425,25 @@
     const ours = game.box[0], theirs = game.obox[0], cand = [];
     const exp = (L, n) => { const p = Object.values(L).find(x => x.name === n); return p ? p.adj.pts : 15; };
     const oHot = theirs.pts / exp(op.L, theirs.name), mHot = ours.pts / exp(me.L, ours.name);
-    const stopper = me.L[me.plan.stop], target = op.L[me.plan.target];
-    const tl = target ? game.obox.find(x => x.name === target.name) : null;
+    // the matchup that went best (win) or worst (loss) for you
+    let duel = null;
+    if ({ man: 1, press: 1 }[me.plan.def] && me.plan.match) for (const s of S5) {
+      const D = me.L[s], A = op.L[me.plan.match[s]]; if (!D || !A) continue;
+      const line = game.obox.find(x => x.name === A.name); if (!line) continue;
+      const ratio = line.pts / Math.max(4, A.adj.pts);
+      if (!duel || (game.won ? ratio < duel.ratio : ratio > duel.ratio)) duel = { D, A, pts: line.pts, ratio };
+    }
     const SCH = { zone: ["Your zone clogged the paint", "Their shooters punished your zone"], press: ["Your press sped them into mistakes", "Your legs were gone from pressing"],
       switch: ["Switching kept everyone in front", "Their bigs feasted on your switches"], man: ["", ""] };
     if (game.won) {
       if (em.parts.scheme >= 1) cand.push([em.parts.scheme, SCH[me.plan.def][0] + "."]);
-      if (tl && em.parts.match >= 0.6) cand.push([em.parts.match + 0.4, `${lastName(stopper)} held ${lastName(target)} to ${tl.pts}.`]);
+      if (duel && duel.ratio <= 0.7 && duel.A.adj.pts >= 15) cand.push([1.6 - duel.ratio, `${lastName(duel.D)} held ${lastName(duel.A)} to ${duel.pts}.`]);
       if (mHot >= 1.3) cand.push([mHot, `${lastName({ name: ours.name })} took over with ${ours.pts}.`]);
       if (em.parts.pace >= 0.8) cand.push([em.parts.pace, me.plan.pace === "push" ? "You ran them off the floor." : "You controlled the tempo in the half-court."]);
       cand.push([0.5, game.us - game.them <= 4 ? "Closed out a tight one." : `${lastName({ name: ours.name })} led the way with ${ours.pts}.`]);
     } else {
       if (em.parts.scheme <= -1) cand.push([-em.parts.scheme, SCH[me.plan.def][1] + "."]);
-      if (tl && em.parts.match <= -0.6) cand.push([-em.parts.match + 0.4, `${lastName(target)} scored ${tl.pts}. Your matchup on him didn't hold.`]);
+      if (duel && duel.ratio >= 1.3) cand.push([duel.ratio + 0.1, `${lastName(duel.A)} torched ${lastName(duel.D)} for ${duel.pts}.`]);
       if (eo.parts.scheme >= 1) cand.push([eo.parts.scheme, `Their ${SCHEMES[op.plan.def].toLowerCase()} gave you problems.`]);
       if (oHot >= 1.3) cand.push([oHot, `${lastName({ name: theirs.name })} scored ${theirs.pts}.${me.plan.def === "zone" && op.L && Object.values(op.L).some(p => p.name === theirs.name && has(p, "S")) ? " The zone left him open." : ""}`]);
       if (em.parts.pace <= -0.8) cand.push([-em.parts.pace, me.plan.pace === "push" ? "Running with them played into their hands." : "The slow half-court game suited them."]);
@@ -433,18 +457,21 @@
     const last = st.games[st.games.length - 1];
     const hot = last && last.box ? S5.find(s => me.L[s] && me.L[s].name === last.box[0].name) : null;
     const opts = [];
-    for (const def of Object.keys(SCHEMES)) for (const pace of Object.keys(PACES)) for (const stop of S5) {
-      if (!op.L[stop]) continue;
-      for (const target of [...new Set([hot, op.plan.target, me.plan.assign && me.plan.assign.scorer].filter(s => s && S5.includes(s)))]) {
-        const plan = { ...op.plan, def, pace, stop, target };
-        opts.push([planEffect(op.L, plan, me.L, def === "press" ? st.opPress : 0, me.plan.assign).v, plan]);
-      }
+    const targets = [...new Set([hot, me.plan.assign && me.plan.assign.scorer, S5.find(s => me.L[s] === prof(me.L).top)].filter(s => s && S5.includes(s)))];
+    const sets = [op.plan.match || defaultMatch()];
+    for (const t of targets) for (const d of S5) if (op.L[d]) sets.push(putOn(op.plan.match || defaultMatch(), d, t));
+    for (const def of Object.keys(SCHEMES)) for (const pace of Object.keys(PACES)) for (const match of sets) {
+      const plan = { ...op.plan, def, pace, match };
+      opts.push([planEffect(op.L, plan, me.L, def === "press" ? st.opPress : 0, me.plan.assign).v, plan]);
     }
     opts.sort((a, b) => b[0] - a[0]);
     const pick = r() < 0.7 ? opts[0][1] : opts[Math.min(opts.length - 1, 1 + Math.floor(r() * 3))][1];
     const old = op.plan, ch = [];
     if (pick.def !== old.def) ch.push(`switch to ${SCHEMES[pick.def].toLowerCase()}`);
-    if (pick.stop !== old.stop || pick.target !== old.target) ch.push(`put ${lastName(op.L[pick.stop])} on ${lastName(me.L[pick.target])}`);
+    if ({ man: 1, press: 1 }[pick.def]) {
+      const moved = S5.filter(d => op.L[d] && (old.match || {})[d] !== pick.match[d] && pick.match[d] === hot)[0] || S5.filter(d => op.L[d] && (old.match || {})[d] !== pick.match[d])[0];
+      if (moved) ch.push(`put ${lastName(op.L[moved])} on ${lastName(me.L[pick.match[moved]])}`);
+    }
     if (pick.pace !== old.pace) ch.push(pick.pace === "push" ? "push the pace" : "slow it down");
     op.plan = pick;
     return ch.length ? ch : null;
@@ -533,6 +560,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, outOfPosition, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -11,7 +11,7 @@ Each round you **spin** for a franchise and a decade, with **3 team respins and 
 
 **Modes**: the app opens on a main menu. *Classic* is draft, then an 82-game season and playoffs. *Gauntlet* is draft, then straight into five best-of-seven series. Tap the logo any time to get back to the menu; a game in progress can be continued from there.
 
-**Coaching**: in Classic, set roles after the draft (Coach's pick is filled in). In the Gauntlet, each series has a game plan: assignments, defence scheme, a key matchup and pace, based on a scouting report. Every game shows a short box score and why it went that way; adjust after a loss, and watch the opponent adjust after theirs. Series odds can be shown in settings (off by default).
+**Coaching**: in Classic, set roles after the draft (Coach's pick is filled in). In the Gauntlet, each series has a game plan: assignments, lineup (swap anyone, sixth man included; out of position costs power), defence scheme, who guards who (five matchups, position against position by default, used in man and press) and pace, based on a scouting report. Every game shows a short box score and why it went that way; adjust after a loss, and watch the opponent adjust after theirs. Series odds can be shown in settings (off by default).
 
 **Hall of Fame**: on the results screen, tap *Save to Hall of Fame* to keep a team you want to remember (up to 60, stored on your device). Open them from the trophy button: name a team, see its lineup and chemistry, or send it back through the Gauntlet.
 
