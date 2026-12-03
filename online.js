@@ -75,7 +75,7 @@
   };
 
   /* ---------------- rules ---------------- */
-  const T = { spinWait: 15000, anim: 2600, reAnim: 1800, pick: 10000, firstPlan: 45000, plan: 20000, grace: 5000, stale: 4000, reveal: 7000, tip: 3500 };
+  const T = { spinWait: 15000, anim: 2600, reAnim: 1800, pick: 10000, firstPlan: 45000, plan: 20000, grace: 5000, stale: 4000, reveal: 10000, tip: 3500 };
   if (typeof location !== "undefined" && /[?&]fast=1/.test(location.search)) for (const k in T) T[k] = Math.round(T[k] / 5);   // test mode only
   const SLOTS = ["PG", "SG", "SF", "PF", "C", "6TH"];
   const other = w => (w === "a" ? "b" : "a");
@@ -93,7 +93,7 @@
     if (R.series) {
       const z = R.series; z.st = z.st || {}; z.st.games = z.st.games || []; z.st.events = z.st.events || [];
       z.st.w = z.st.w || 0; z.st.l = z.st.l || 0; z.st.myPress = z.st.myPress || 0; z.st.opPress = z.st.opPress || 0;
-      z.plans = z.plans || {}; z.ready = z.ready || {}; z.scout = z.scout || {};
+      z.plans = z.plans || {}; z.ready = z.ready || {}; z.scout = z.scout || {}; z.seen = z.seen || {};
       for (const w of ["a", "b"]) if (z.plans[w]) { z.plans[w].assign = z.plans[w].assign || {}; z.plans[w].match = z.plans[w].match || {}; z.plans[w].ids = z.plans[w].ids || {}; }
     }
     return R;
@@ -253,6 +253,16 @@
         R.series.plans[who] = plan; if (ready) R.series.ready[who] = 1; return R;
       };
     },
+    // "OK" on the result screen: once both players have tapped it, skip the rest of the wait
+    dismiss(who, gameNo, now) {
+      return R => {
+        R = norm(R); if (!R || R.phase !== "series") return undefined;
+        const z = R.series; if (z.gameNo !== gameNo || z.seen[who] || now >= (z.revealUntil || 0)) return undefined;
+        z.seen[who] = 1;
+        if (z.seen.a && z.seen.b) { const cut = z.revealUntil - now; z.revealUntil = now; z.deadline -= cut; }
+        return R;
+      };
+    },
     scout(who) {
       return R => { R = norm(R); if (!R || R.phase !== "series" || R.series.scout[who]) return undefined; R.series.scout[who] = 1; say(R, `${R.players[who].name} used Scout`); return R; };
     },
@@ -268,7 +278,7 @@
         const A = { L: La, base: ONL.power(DD, La), plan: z.plans.a }, B = { L: Lb, base: ONL.power(DD, Lb), plan: z.plans.b };
         const seed = [...(R.code + "#" + gameNo)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
         DD.playDuel(z.st, A, B, DD.rng(seed));
-        z.gameNo++; z.revealUntil = now + T.reveal; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
+        z.gameNo++; z.revealUntil = now + T.reveal; z.seen = { a: 0, b: 0 }; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
         if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
         else z.deadline = z.revealUntil + (coach ? T.plan : 0);   // the result is shown first, then 20 s to adjust
         return R;

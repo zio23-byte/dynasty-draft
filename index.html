@@ -710,7 +710,7 @@ function enterOnline(code) {
   if (code) ONLINE.joinCode = code;
   atMenu = false; if (ONLINE.room) syncS(ONLINE.room); render(); window.scrollTo({ top: 0 });
 }
-function leaveOnlineView() { if (ONLINE && ONLINE.view) { ONLINE.ui = S; S = ONLINE.solo; ONLINE.view = false; } }
+function leaveOnlineView() { if (ONLINE && ONLINE.view) { ONLINE.ui = S; S = ONLINE.solo; ONLINE.view = false; } const l = document.getElementById("rvlayer"); if (l) { l.innerHTML = ""; l.dataset.key = ""; } }
 // remembered per device (per tab in the same-browser test mode, so two tabs can play each other)
 const ONLINE_STORE = /[?&]net=local/.test(location.search) ? sessionStorage : localStorage;
 function saveOnline() { try { ONLINE_STORE.setItem("dd-online", JSON.stringify(ONLINE && ONLINE.code ? { code: ONLINE.code, me: ONLINE.me } : null)); } catch (e) {} }
@@ -744,7 +744,7 @@ function onRoom(raw) {
   if (R.phase === "series" && prev && prev.phase === "series" && !spinning) {
     // the opponent editing their (secret) plan shouldn't redraw your screen and close the menu you're using
     const z = R.series, sig = x => { const q = x.series, me = ONLINE.me, op = ONL.other(me);
-      return JSON.stringify([q.gameNo, q.st.games.length, q.ready.a, q.ready.b, q.scout.a, q.scout.b, q.deadline, q.scout[me] ? q.plans[op] : 0, q.plans[op] && q.plans[op].ids]); };
+      return JSON.stringify([q.gameNo, q.st.games.length, q.ready.a, q.ready.b, q.scout.a, q.scout.b, q.scout[me] ? q.plans[op] : 0, q.plans[op] && q.plans[op].ids]); };
     if (sig(prev) === sig(R)) return;
   }
   const t = R.phase === "draft" ? R.turn : null, pt = prev && prev.turn;
@@ -759,7 +759,6 @@ function onRoom(raw) {
     return;
   }
   render();
-  if (ONLINE.fresh != null && !reduced) { const z = R.series, n0 = ONLINE.fresh; z.st.games.slice(n0).forEach((g, i) => setTimeout(() => { (ONLINE.me === "a" ? g.won : !g.won) ? SFX.pop() : SFX.unpop(); }, 150 + i * 500)); }
   ONLINE.fresh = null;
 }
 // Build the draft-screen state from the room (keepCur: leave the reels where they are so they can animate)
@@ -810,6 +809,7 @@ function renderOnline() {
   }
   if (R.phase === "draft") { renderDraft(); app.insertAdjacentHTML("beforeend", pillHTML()); return; }
   renderSeries(R); if (R.phase === "series") app.insertAdjacentHTML("beforeend", pillHTML());
+  syncReveal();
 }
 // The clock that's always on screen: what it's counting down to, and how long is left
 function clockState() {
@@ -818,11 +818,45 @@ function clockState() {
   if (R.phase === "draft") { const t = R.turn, mine = t.who === me;
     return { secs: secsLeft(t.deadline), low: t.deadline - now < 4000, label: mine ? (t.spin ? "your pick" : "spin") : (t.spin ? `${oppName()} picking` : `${oppName()} spinning`), wait: !mine }; }
   if (R.phase === "series") { const z = R.series, coach = R.cfg.coach !== false;
-    if (now < (z.revealUntil || 0)) return { secs: secsLeft(z.revealUntil), label: "result", wait: true };
+    if (now < (z.revealUntil || 0)) return { secs: secsLeft(z.revealUntil), label: coach ? "plan starts" : "next game", wait: true };
     if (!coach) return { secs: secsLeft(z.deadline), label: "tip-off", wait: true };
     if (now < z.deadline) return { secs: secsLeft(z.deadline), low: z.deadline - now < 5000, label: z.ready[me] ? "locked in" : "game plan" };
     return { secs: secsLeft(z.deadline + ONL.T.grace), low: true, label: z.ready[me] ? "locked in" : "lock in now!" }; }
   return null;
+}
+// Result screen: its own layer, rebuilt only when there's a new result, so it appears once and stays steady
+function revealState(R) {
+  if (!R || !R.series || !(R.phase === "series" || R.phase === "done")) return null;
+  const z = R.series, st = onlineGames(R), lastG = st.games[st.games.length - 1]; if (!lastG) return null;
+  const now = NET.now(), done = R.phase === "done", key = R.code + ":" + (R.round || 1) + ":" + st.games.length;
+  if (done) return ONLINE.seenFinal === R.code + ":" + (R.round || 1) ? null : { key, R, z, st, lastG, done };
+  if (now >= (z.revealUntil || 0) || ONLINE.dismissed === key) return null;
+  return { key, R, z, st, lastG, done };
+}
+function syncReveal() {
+  let layer = document.getElementById("rvlayer");
+  if (!layer) { layer = document.createElement("div"); layer.id = "rvlayer"; document.body.appendChild(layer); }
+  const v = ONLINE && ONLINE.view ? revealState(ONLINE.room) : null;
+  if (!v) { if (layer.dataset.key) { layer.innerHTML = ""; layer.dataset.key = ""; } return; }
+  const secs = secsLeft(v.z.revealUntil);
+  if (layer.dataset.key === v.key) {                       // already showing: only the countdown and "waiting" line change
+    const el = document.getElementById("rvsecs"); if (el) el.textContent = secs;
+    const w = document.getElementById("rvwait"); if (w) w.textContent = v.z.seen && v.z.seen[ONL.other(ONLINE.me)] ? `${oppName()} is ready` : "";
+    return;
+  }
+  const { R, z, st, lastG, done } = v, me = ONLINE.me, iWon = R.winner === me, coach = R.cfg.coach !== false;
+  const leadTxt = st.w === st.l ? `Series tied ${st.w}-${st.l}` : st.w > st.l ? `You ${done ? "win" : "lead"} the series ${st.w}-${st.l}` : `${esc(oppName())} ${done ? "wins" : "leads"} the series ${st.l}-${st.w}`;
+  layer.dataset.key = v.key;
+  layer.innerHTML = `<div class="reveal" role="dialog" aria-modal="true" aria-label="Game result"><div class="card">
+      <div class="gno">GAME ${st.games.length}${done ? " · FINAL" : ""}</div>
+      <div class="big ${done ? (iWon ? "g" : "l") : lastG.won ? "w" : "l"}">${done ? (iWon ? "SERIES WON" : "SERIES LOST") : lastG.won ? "YOU WIN" : "YOU LOSE"}</div>
+      <div class="sc">${lastG.us} - ${lastG.them}</div>
+      <div class="ser">${leadTxt}</div>
+      <div class="bx"><b>You:</b> ${boxTxt(lastG.box)}<br><b>${esc(oppName())}:</b> ${boxTxt(lastG.obox)}<em>${esc(lastG.why)}</em></div>
+      <div class="actions" style="justify-content:center"><button class="cta" id="${done ? "oseen" : "rvok"}" type="button">${done ? "See the series" : "OK"}</button></div>
+      ${done ? "" : `<div class="next">${coach ? "Game plan for game " + (st.games.length + 1) : "Game " + (st.games.length + 1) + " tips off"} in <b id="rvsecs">${secs}</b>. Tap OK to skip; it moves on early once you both have.<br><span id="rvwait"></span></div>`}
+    </div></div>`;
+  if (!done && !reduced) { if (lastG.won) SFX.pop(); else SFX.unpop(); }
 }
 function pillHTML() { const c = clockState(); return c ? `<div class="opill${c.low ? " low" : c.wait ? " wait" : ""}" id="opill" aria-live="off" style="display:none"><b>${c.secs}</b><small>${esc(c.label)}</small></div>` : ""; }
 function renderLobbyStart() {
@@ -892,18 +926,7 @@ function renderSeries(R) {
       <button class="ghost" id="oscout" type="button" ${scouted ? "disabled" : ""}>${scouted ? "Scout used" : "Scout their plan (once)"}</button></div>
   </section>`;
   const coach = R.cfg.coach !== false, nowT = NET.now();
-  const lastG = st.games[st.games.length - 1], showReveal = lastG && (nowT < (z.revealUntil || 0) || (done && ONLINE.seenFinal !== R.code + ":" + (R.round || 1)));
-  const leadTxt = st.w === st.l ? `Series tied ${st.w}-${st.l}` : st.w > st.l ? `You ${done ? "win" : "lead"} the series ${st.w}-${st.l}` : `${esc(oppName())} ${done ? "wins" : "leads"} the series ${st.l}-${st.w}`;
-  const reveal = !showReveal ? "" : `<div class="reveal" role="dialog" aria-modal="true" aria-label="Game result"><div class="card">
-      <div class="gno">GAME ${st.games.length}${done ? " · FINAL" : ""}</div>
-      <div class="big ${done ? (iWon ? "g" : "l") : lastG.won ? "w" : "l"}">${done ? (iWon ? "SERIES WON" : "SERIES LOST") : lastG.won ? "YOU WIN" : "YOU LOSE"}</div>
-      <div class="sc">${lastG.us} - ${lastG.them}</div>
-      <div class="ser">${leadTxt}</div>
-      <div class="bx"><b>You:</b> ${boxTxt(lastG.box)}<br><b>${esc(oppName())}:</b> ${boxTxt(lastG.obox)}<em>${esc(lastG.why)}</em></div>
-      ${done ? `<div class="actions" style="justify-content:center"><button class="cta" id="oseen" type="button">See the series</button></div>`
-        : `<div class="next">${coach ? "Game plan for game " + (st.games.length + 1) : "Game " + (st.games.length + 1) + " tips off"} in <b id="rvsecs">${secsLeft(z.revealUntil)}</b></div>`}
-    </div></div>`;
-  app.innerHTML = reveal + `<section class="gt">
+  app.innerHTML = `<section class="gt">
     <div style="text-align:center"><span class="modechip online">ONLINE 1V1${coach ? "" : " · NO COACHING"}</span></div>
     <h1>${done ? (iWon ? "YOU WIN" : "YOU LOSE") : `GAME ${Math.min(z.gameNo + 1, 7)}`}</h1>
     <div class="obar"><div class="side on">${esc(R.players[me].name)}<small>${z.home === me ? "home court" : ""}${!done && z.ready[me] ? `<span class="ready">locked in</span>` : ""}</small></div>
@@ -956,6 +979,7 @@ function onlineClick(b, act_) {
   if (id === "ocopy") { navigator.clipboard?.writeText(b.dataset.code).then(() => toast("Code copied"), () => toast(b.dataset.code)); return true; }
   if (id === "ostart") { act(ONL.start(now(), Math.random)); return true; }
   if (id === "ocfgon" || id === "ocfgoff") { if (me === "a") act(ONL.setCoach(id === "ocfgon")); SFX.pop(); return true; }
+  if (id === "rvok") { const v = revealState(ONLINE.room); if (v) { ONLINE.dismissed = v.key; act(ONL.dismiss(me, ONLINE.room.series.gameNo, now())); } SFX.pop(); syncReveal(); return true; }
   if (id === "oseen") { ONLINE.seenFinal = ONLINE.room.code + ":" + (ONLINE.room.round || 1); SFX.pop(); render(); return true; }
   if (id === "oleave") {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to leave"; return true; }
@@ -1028,9 +1052,7 @@ function onlineTick() {
       // the floating clock only shows once the clock at the top has scrolled out of sight
       const vis = ot && ot.getBoundingClientRect().bottom > 60 && ot.getBoundingClientRect().top < innerHeight;
       pill.style.display = vis ? "none" : ""; }
-    const rv = document.getElementById("rvsecs"); if (rv && R.series) rv.textContent = secsLeft(R.series.revealUntil);
-    const showing = R.phase === "series" && now < (R.series.revealUntil || 0);
-    if (showing !== !!ONLINE.revealOn) { ONLINE.revealOn = showing; if (!spinning) render(); }    // result screen on/off
+    syncReveal();
   }
 }
 setInterval(onlineTick, 250);
