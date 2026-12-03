@@ -22,14 +22,16 @@
                  B: "Rebounder", G: "Glue guy", C: "Clutch", L: "Leader" };
 
   // Row format is written by tools/build_players.py (see the header of players.js).
+  const POS_ORDER = ["PG", "SG", "SF", "PF", "C"];
   function build(rows) {
     return rows.map((r, i) => {
-      const pos = r[3].split("/");
+      const posShow = r[3].split("/");                                   // main position first (for display)
+      const pos = [...posShow].sort((a, b) => POS_ORDER.indexOf(a) - POS_ORDER.indexOf(b));   // PG-C order
       const big = pos.includes("C") || pos.includes("PF");
       const pf = r[29] || 1;
       const est = r[7] == null || r[8] == null;
       const p = {
-        id: i, pid: r[30] || r[0], name: r[0], team: r[1], era: r[2], pos,
+        id: i, pid: r[30] || r[0], name: r[0], team: r[1], era: r[2], pos, posShow, main: posShow[0],
         pts: r[4], reb: r[5], ast: r[6],
         stl: r[7] == null ? 1.0 : r[7], blk: r[8] == null ? (big ? 1.2 : 0.35) : r[8],
         adj: { pts: r[9], reb: r[10], ast: r[11],
@@ -421,7 +423,7 @@
     let sc = 0;
     if (plan.def === "zone") sc = 0.6 + cl(0.6 * me.hide, 0, 1.8) - 1.7 * (op.shooters - 1.5) - (op.rebound ? 0.8 : 0);
     else if (plan.def === "press") sc = 1.0 * me.stoppers + 3 * (me.steal - 1.15) - 0.6 * (op.handle - 6) - 0.8 - 1.1 * Math.max(0, press - 2);
-    else if (plan.def === "switch") sc = 3 * (me.vers - 1.4) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
+    else if (plan.def === "switch") sc = 3 * (me.vers - 1.6) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
     parts.scheme = cl(sc, -5, 4);
     // Five matchups (man and press only; a zone or a switching defence has no fixed assignments)
     let mu = 0;
@@ -504,6 +506,36 @@
         reb: Math.max(0, Math.round(p.adj.reb * (bench ? 0.6 : 1) * Math.exp(0.3 * gauss(r)))),
         ast: Math.max(0, Math.round(p.adj.ast * (bench ? 0.6 : 1) * (isR(s, "fg") ? 1.25 : isR(s, "scorer") ? 0.9 : 1) * Math.exp(0.3 * gauss(r)))) };
     }).sort((a, b) => b.pts - a.pts);
+  }
+  // Player averages for a Classic season that has ALREADY been played (flavour only). Each game keeps the result
+  // season() gave it; this only invents a score with that winner and splits it with the same box score model the
+  // Gauntlet uses. It has its own random numbers (seed), so nothing else in the game changes.
+  function seasonStats(Lu, assign, sea, power, seed) {
+    const r = rng(seed), plan = { assign: assign || coachRoles(Lu), def: "man", match: null }, none = { def: "none" };
+    const r1 = v => Math.round(v * 10) / 10;
+    const run = list => {                                      // list of [won, power edge]
+      const m = {}; let pf = 0, pa = 0;
+      for (const [won, d] of list) {
+        const base = Math.round(104 + 6 * gauss(r)), mg = Math.max(1, Math.round(Math.abs(4 + 0.3 * Math.abs(d) + 8 * gauss(r))));
+        const us = won ? base + mg : base; pf += us; pa += won ? base : base + mg;
+        for (const x of boxScore(Lu, plan, none, {}, us, r)) {
+          const a = m[x.s] || (m[x.s] = { name: x.name, gp: 0, pts: 0, reb: 0, ast: 0, hi: 0 });
+          a.gp++; a.pts += x.pts; a.reb += x.reb; a.ast += x.ast; a.hi = Math.max(a.hi, x.pts);
+        }
+      }
+      return { gp: list.length, pf: r1(pf / list.length), pa: r1(pa / list.length),
+        players: CONFIG.slots.filter(s => m[s]).map(s => { const a = m[s];
+          return { s, name: a.name, pts: r1(a.pts / a.gp), reb: r1(a.reb / a.gp), ast: r1(a.ast / a.gp), hi: a.hi }; }) };
+    };
+    const reg = run(sea.games.map(w => [!!w, power - L.mean]));
+    let po = null;
+    if (sea.playoffs && sea.playoffs.rounds.length) {
+      const list = [];
+      sea.playoffs.rounds.forEach((x, i) => { const d = power - (L.mean + 6 + 4 * i);   // same opponents season() used
+        for (let k = 0; k < x.w; k++) list.push([true, d]); for (let k = 0; k < x.l; k++) list.push([false, d]); });
+      po = run(list);
+    }
+    return { reg, po };
   }
   function reason(game, me, op, em, eo) {
     const ours = game.box[0], theirs = game.obox[0], cand = [];
@@ -659,6 +691,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, canHold, playDuel, outOfPosition, posSkill, slotCost, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, canHold, playDuel, seasonStats, outOfPosition, posSkill, slotCost, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);

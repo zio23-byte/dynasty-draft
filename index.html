@@ -111,6 +111,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .row:disabled{opacity:.38;cursor:not-allowed}
 .row .n{font:700 18px/1.1 "Barlow Condensed",sans-serif}
 .row .p{font:600 14px/1.2 "Barlow Condensed",sans-serif;color:var(--mute)}
+.row .p .mp{color:var(--ink);font-weight:700}
 .st{display:grid;grid-template-columns:repeat(5,3em);text-align:center;font:700 18px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .st small{display:block;font:600 12px/1.3 "Barlow Condensed",sans-serif;color:var(--mute)}
 .st .e{color:var(--mute)}
@@ -304,6 +305,8 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .stt tr.mvp td:first-child{color:var(--gold)}
 .sumlist{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:8px}
 .sumlist li{padding:9px 11px;border-radius:10px;background:var(--panel2);font-size:14px;line-height:1.4}
+.avgs{margin-top:20px}.avgseg{margin:6px 0 8px}
+.reveal.gp .bx em{display:block;color:var(--ink);font-style:normal;margin-top:6px}.reveal.gp .ev{color:var(--orange2);font-size:14px;margin:6px 0 0}
 .sumlist li b{display:block;font:700 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;color:#5ee0b5}
 /* main menu */
 .logo{background:none;border:0;padding:0;color:inherit}
@@ -561,13 +564,18 @@ function badges(p) {
   for (const k of p.roles) t.push(`<span class="tag role">${DD.ROLE[k]}</span>`);
   return t.join("");
 }
+// Positions with his main one first and highlighted, e.g. "SF • SG • PF"
+function posLine(p) {
+  const L = p.posShow || p.pos;
+  return L.map((s, i) => i === 0 && L.length > 1 ? `<span class="mp">${esc(s)}</span>` : esc(s)).join(" • ");
+}
 function rowHTML(x) {
   const p = x.show, sel = S.sel === p.id;
   const more = view === "detailed" ? `<div class="more">
       <div class="adv"><span>Value <b>${f1(p.ovr)}</b></span><span>WS/48 <b>${p.ws48.toFixed(3).replace(/^0/, "")}</b></span><span>BPM <b>${p.bpmEst ? "~" : ""}${p.bpm >= 0 ? "+" : ""}${f1(p.bpm)}</b></span><span>Pace-adj ${STATS.map(([k]) => f1(p.adj[k])).join("/")}</span><span>${p.g} games${p.isPrime ? " in " + seasonLabel(p.season) : ""}</span></div>
       <div class="tags">${badges(p)}</div></div>` : "";
   return `<button class="row${sel ? " sel" : ""}${x.prime ? " prime" : ""}" type="button" data-id="${p.id}" data-prime="${x.prime ? 1 : 0}" ${x.ok ? "" : "disabled"}>
-    <div><div class="n">${esc(p.name)}</div><div class="p">${esc(p.pos.join(" • "))}${x.ok && !x.nat ? ` · <span class="oopt">out of position</span>` : ""}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
+    <div><div class="n">${esc(p.name)}</div><div class="p">${posLine(p)}${x.ok && !x.nat ? ` · <span class="oopt">out of position</span>` : ""}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
     <div class="st">${statCells(p)}</div>
     ${x.prime ? `<div class="crown">${ICON.crown}${esc(where(p))}</div>` : ""}${more}</button>`;
 }
@@ -679,6 +687,7 @@ function howHTML() {
   <p><b>Pedigree</b>: All-Star selections, All-NBA (1st, 2nd and 3rd team), All-Defense (1st and 2nd team), MVPs, Finals MVPs, DPOYs and rings earned during that run with that team, so 90s Dirk has none and 2010s Dirk has his ring and Finals MVP. Rings count fully for stars but only about 10% for role players.</p>
   <p><b>Chemistry</b>: it's about fit, not star count, and it was tested against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters: almost every real team has a decent passer and shot-blocker, so you're only penalised when your five are thinner than nearly any real team, and an elite one earns a modest bonus. Spacing comes from shooters. Perimeter defence is graded by defensive box plus/minus: stoppers earn a bonus, average guards and wings cost nothing. Your sixth man covers part of whatever the starters lack. Stars coexist when they can play off the ball: a lineup only clashes with several ball-dominant scorers who can't shoot. Glue guys (low usage, team much better with them on the floor), leaders (multiple-time All-Stars on 60%+ winning teams) and closers (Finals MVP or Clutch Player of the Year) help, and real teammates get a bonus only if they actually played together.</p>
   <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. You can also swap your lineup there, sixth man included; playing someone out of position is allowed but costs power, less if he has the skills that position needs. Each player can hold one offensive role, one defensive role and Leader. Floor general can sit on top of another offensive role: with primary scorer it's a heavy load unless he's great at both, with second option it's lighter, and with glue guy it's free (the Draymond role). Primary scorer, second option and glue guy never combine. In the Gauntlet you also pick a defence (man, zone, press or switch), who guards who (five matchups, position against position by default; they only apply in man or press) and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
+  <p><b>Box scores</b>: in the Gauntlet a pop-up shows each game's score, top scorers and why it went that way (settings can turn it off), and every series ends with series stats for both teams. After a Classic season you get each player's regular-season and playoff averages. They're built around results that were already decided, so they never change the outcome.</p>
   <p><b>Out of position</b>: anyone can play anywhere, at a cost shown on the court before you place him: −1.5 / −3.5 / −6 / −8.5 for one to four spots over, up to 75% less if he has what the spot needs. Moving up needs size (rebounding, blocks, rim protection), moving down needs guard skills (passing, shooting, perimeter defence). Jokic at PG costs about −2, Steph at C −8.5. Every version of a player can play his career position (any KD at SF, any KG at PF).</p>
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
   <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes, less for a single lockout- or COVID-shortened season), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
@@ -697,8 +706,26 @@ function powerBarHTML() {
     ${Object.entries(PU).map(([k, u]) => `<button class="pu${isOn[k] ? " on" : ""}${S.pu[k] ? " used" : ""}" type="button" data-pu="${k}" aria-pressed="${!!isOn[k]}" ${can[k] || (isOn[k] && (k !== "double" || S.quota === 2)) ? "" : "disabled"} aria-label="${u.name}${S.pu[k] ? ", used" : ""}">
       ${u.icon}<span class="ct">${S.pu[k] ? 0 : 1}</span>${u.name}</button>`).join("")}</div></div>`;
 }
+// Classic season averages. Flavour only: DD.season already decided every result, and DD.seasonStats uses its own
+// random numbers (seeded from the result id), so nothing about the season or the rest of the game changes.
+const statSeed = id => (Math.abs(Math.floor(id)) % 2147483646) + 1;
+function seasonAvg(L, sea, power, id, assign) {
+  try { return DD.seasonStats(L, assign, sea, power, statSeed(id)); } catch (e) { return null; }   // no stats beats a broken screen
+}
+function avgTable(t) {
+  return `<table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>HIGH</th></tr></thead><tbody>${t.players.map(x =>
+    `<tr><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f1(x.pts)}</td><td>${f1(x.reb)}</td><td>${f1(x.ast)}</td><td>${x.hi}</td></tr>`).join("")}</tbody></table>
+    <p class="hint">${t.gp} games · team ${f1(t.pf)} to ${f1(t.pa)} per game · HIGH = his most points in one game</p>`;
+}
+function avgHTML(st) {
+  if (!st || !st.reg || !st.reg.players) return "";
+  return `<div class="avgs"><h2 class="h">Season averages</h2>
+    ${st.po ? `<div class="seg two avgseg"><button type="button" data-avg="reg" aria-pressed="true">Regular season</button><button type="button" data-avg="po" aria-pressed="false">Playoffs</button></div>` : ""}
+    <div data-avgt="reg">${avgTable(st.reg)}</div>${st.po ? `<div data-avgt="po" hidden>${avgTable(st.po)}</div>` : ""}</div>`;
+}
 function renderResult() {
   const L = lineup(), R = S.result.rating, sea = S.result.season, g = DD.grade(sea.wins);
+  if (S.result.stats === undefined) S.result.stats = seasonAvg(L, sea, R.power, S.result.id, S.assign);   // results saved before v43
   const po = sea.playoffs;
   let poTxt = "Missed the playoffs.";
   if (po) { const lr = po.rounds[po.rounds.length - 1];
@@ -710,6 +737,7 @@ function renderResult() {
       <div><div class="gr"><b style="color:${sea.wins >= 62 ? "var(--win)" : sea.wins >= 48 ? "var(--orange)" : "var(--mute)"}">${g.g}</b>${esc(g.label)}</div>
         <div class="po">${poTxt}</div><div class="po">Team power <b>${f1(R.power)}</b> · expected ${Math.round(DD.expectedWins(R.power))} wins</div></div></div>
     <div class="strip" aria-label="Game by game results">${sea.games.map(w => `<i class="${w ? "" : "l"}"></i>`).join("")}</div>
+    ${avgHTML(S.result.stats)}
     <div class="cols">
       <div><h2 class="h">Your lineup</h2><ul class="lu">${C.slots.map(s => { const p = L[s];
         return `<li><span class="ps">${s === "6TH" ? "6th" : s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(tname(p.team, p.era))} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)} · ${STATS.map(([k]) => f1(p[k])).join(" / ")}</span></span><span class="v">${f1(p.ovr)}</span></li>`; }).join("")}</ul>
@@ -734,7 +762,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v41";                       // keep in step with sw.js
+const APP_VERSION = "v43";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1244,7 +1272,7 @@ function hofEntry() {
     champ: !!(sea.playoffs && sea.playoffs.champion), power: +R.power.toFixed(1), notes: R.notes.map(n => [n.v, n.label]),
     players: C.slots.map(s => snapPlayer(s, L[s])), gt: S.result.gt || null,
     roles: S.assign ? DD.ROLES.filter(R => (R.auto ? L["6TH"] : S.assign[R.k] && L[S.assign[R.k]])).map(R => R.auto ? { ...R, slot: "6TH" } : { ...R, slot: S.assign[R.k] }).map(R => [R.name, L[R.slot].name, DD.fitLabel(DD.roleFit(R.k, L[R.slot]))]) : [],
-    assign: S.assign ? { ...S.assign } : null };
+    assign: S.assign ? { ...S.assign } : null, stats: S.result.stats || null };
 }
 const saveBtn = () => inHof(S.result.id) ? `<button class="ghost saved" id="save" type="button" aria-pressed="true">★ In Hall of Fame</button>`
   : `<button class="ghost" id="save" type="button" aria-pressed="false">☆ Save to Hall of Fame</button>`;
@@ -1270,6 +1298,7 @@ function showHof() {
         ${e.champ ? `<span class="tag gold">Champions</span>` : ""}${e.gt ? `<span class="tag pur">${esc(gtTag(e.gt))}</span>` : ""}<span class="tag">${e.mode === "gauntlet" ? "Gauntlet mode" : "Classic"} · power ${f1(e.power)}</span></span></summary>
       <input class="hofname" data-name="${e.id}" placeholder="Name this team" value="${esc(e.name || "")}" maxlength="40" aria-label="Team name">
       <ul class="lu">${e.players.map(p => `<li><span class="ps">${p.s === "6TH" ? "6th" : p.s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(p.sub)} · ${esc(p.st)}</span></span><span class="v">${f1(p.ovr)}</span></li>`).join("")}</ul>
+      ${avgHTML(e.stats)}
       <div class="row2"><button class="cta alt" type="button" data-hofg="${e.id}">Play the Gauntlet</button><button class="ghost" type="button" data-hofdel="${e.id}">Remove</button></div>
       ${e.roles && e.roles.length ? `<p class="hint">Roles: ${e.roles.map(([rn, pn]) => `${esc(rn)} ${esc(last(pn))}`).join(" · ")}</p>` : ""}
       <ul class="chem">${e.notes.map(([v, l]) => `<li><b class="${v > 0 ? "pos-v" : v < 0 ? "neg-v" : ""}">${v > 0 ? "+" : ""}${v}</b><span>${esc(l)}</span></li>`).join("")}</ul>
@@ -1301,6 +1330,82 @@ const ROLE_BASE = 3.4, ROLE_SCALE = 1.6;   // Coach's pick roles on a typical te
 const meSide = () => ({ L: gtLineup(), base: S.gt.power, plan: S.gt.plan });
 const opSide = () => { const o = oppById(S.gt.opp); return { L: o.L, base: o.power, plan: S.gt.oplan }; };
 const sover = st => st && (st.w === 4 || st.l === 4);
+const gPopups = () => load("dd-gpop") !== false;           // setting: a pop-up after every Gauntlet game (on by default)
+let GPOP = null;                                            // pop-ups still to show: { i: game index now, end: last new game }
+// One game's result, like the online pop-up. Only shows games that were already played; nothing is simulated here.
+function showGamePop() {
+  const g = S.gt, st = g && g.st, o = g && g.opp && oppById(g.opp);
+  if (!GPOP || !st || !o || S.phase !== "gauntlet" || !st.games[GPOP.i]) { GPOP = null; return; }
+  const i = GPOP.i, x = st.games[i], isLast = i >= GPOP.end;
+  const w = st.games.slice(0, i + 1).filter(y => y.won).length, l = i + 1 - w, fin = w === 4 || l === 4;
+  const lead = w === l ? `Series tied ${w}-${l}` : w > l ? `You ${fin ? "win" : "lead"} the series ${w}-${l}` : `${esc(oname(o))} ${fin ? "win" : "lead"} the series ${l}-${w}`;
+  const ev = st.events.filter(e => e.after === i + 1).map(e => `<p class="ev">${esc(e.text)}</p>`).join("");
+  const head = fin ? (w === 4 ? (g.champ ? "CHAMPIONS" : "SERIES WON") : "SERIES LOST") : x.won ? "YOU WIN" : "YOU LOSE";
+  document.getElementById("modal").innerHTML = `<div class="reveal gp" role="dialog" aria-modal="true" aria-label="Game result"><div class="card">
+      <div class="gno">GAME ${i + 1}${fin ? " · FINAL" : ""}</div>
+      <div class="big ${fin ? (w === 4 ? "g" : "l") : x.won ? "w" : "l"}">${head}</div>
+      <div class="sc">${x.us} - ${x.them}</div>
+      <div class="ser">${lead}</div>
+      <div class="bx"><b>You:</b> ${boxTxt(x.box)}<br><b>${esc(oname(o))}:</b> ${boxTxt(x.obox)}<em>${esc(x.why)}</em></div>${ev}
+      <div class="actions" style="justify-content:center">${isLast
+        ? `<button class="cta ok" id="gpopok" type="button">${fin ? "Series stats" : "OK"}</button>`
+        : `<button class="cta ok" id="gpopnext" type="button">Next game</button><button class="ghost" id="gpopskip" type="button">Skip to the end</button>`}</div>
+    </div></div>`;
+  if (!reduced) { x.won ? SFX.pop() : SFX.unpop(); if (fin) setTimeout(() => SFX.result(g.champ ? 82 : w === 4 ? 60 : 20), 250); }
+}
+// End of a Gauntlet series: per-player averages for both teams and a short story (same layout as online)
+function gtSeriesStats() {
+  const g = S.gt, st = g && g.st, o = g && g.opp && oppById(g.opp);
+  if (!st || !o || !st.games.length) return null;
+  const games = st.games, myL = gtLineup(), opL = o.L, iWon = st.w === 4;
+  const usual = {}; for (const L of [myL, opL]) for (const s in L) usual[L[s].name] = L[s].adj.pts;
+  const agg = side => {
+    const m = new Map();
+    games.forEach((x, i) => (side === "me" ? x.box : x.obox).forEach(b => {
+      const a = m.get(b.name) || { name: b.name, s: b.s, gp: 0, pts: 0, reb: 0, ast: 0, best: null };
+      a.gp++; a.pts += b.pts; a.reb += b.reb; a.ast += b.ast;
+      if (!a.best || b.pts > a.best.pts) a.best = { pts: b.pts, reb: b.reb, ast: b.ast, game: i + 1, won: side === "me" ? x.won : !x.won };
+      m.set(b.name, a);
+    }));
+    return [...m.values()].map(a => ({ ...a, p: a.pts / a.gp, r: a.reb / a.gp, a: a.ast / a.gp, val: (a.pts + 0.8 * a.reb + a.ast) / a.gp }))
+      .sort((x, y) => C.slots.indexOf(x.s) - C.slots.indexOf(y.s));
+  };
+  const mine = agg("me"), theirs = agg("op"), winRows = iWon ? mine : theirs;
+  const mvp = [...winRows].sort((x, y) => y.val - x.val)[0];
+  const all = mine.map(x => ({ ...x, side: "me" })).concat(theirs.map(x => ({ ...x, side: "op" })));
+  const xf = all.filter(x => usual[x.name] != null && x.name !== (mvp && mvp.name)).map(x => ({ ...x, over: x.p - usual[x.name] })).sort((a, b) => b.over - a.over)[0];
+  const top = all.reduce((b, x) => (!b || x.best.pts > b.best.pts ? x : b), null);
+  const close = games.filter(x => Math.abs(x.us - x.them) <= 5), closeWon = close.filter(x => (iWon ? x.won : !x.won)).length;
+  const pMe = g.power, pOp = o.power;
+  const themes = { "your defence": /zone|press|switch|kept everyone/i, "matchups": /held|torched|matchup/i, "star power": /took over|scored|led/i, "pace": /tempo|ran them|half-court|running/i, "clutch": /close one|tight one/i };
+  const counts = {}; games.filter(x => (iWon ? x.won : !x.won)).forEach(x => { for (const [k, re] of Object.entries(themes)) if (re.test(x.why)) { counts[k] = (counts[k] || 0) + 1; break; } });
+  const theme = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  return { mine, theirs, mvp, xf, top, iWon, close, closeWon, theme, st, pMe, pOp, on: oname(o) };
+}
+function showGtStats() {
+  const v = gtSeriesStats(); if (!v) return;
+  const f = x => x.toFixed(1), on = esc(v.on), winW = Math.max(v.st.w, v.st.l), loseW = Math.min(v.st.w, v.st.l);
+  const table = (rows, title) => `<h3>${title}</h3><table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th></tr></thead><tbody>${rows.map(x =>
+    `<tr class="${v.mvp && x.name === v.mvp.name ? "mvp" : ""}"><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f(x.p)}</td><td>${f(x.r)}</td><td>${f(x.a)}</td></tr>`).join("")}</tbody></table>`;
+  const decided = sover(v.st), edge = v.iWon ? v.pMe - v.pOp : v.pOp - v.pMe, why = [];
+  if (S.gt.resigned) why.push(`You resigned at ${v.st.w}-${v.st.l}.`);
+  if (edge >= 3) why.push(`${v.iWon ? "Your" : on + "'s"} roster was stronger on paper (power ${f(Math.max(v.pMe, v.pOp))} vs ${f(Math.min(v.pMe, v.pOp))}), and it showed.`);
+  else if (edge <= -3) why.push(`An upset: ${v.iWon ? "your" : on + "'s"} roster was weaker on paper (power ${f(Math.min(v.pMe, v.pOp))} vs ${f(Math.max(v.pMe, v.pOp))}).`);
+  else why.push(`Two evenly matched rosters (power ${f(v.pMe)} vs ${f(v.pOp)}).`);
+  if (v.close.length) why.push(`${v.close.length} game${v.close.length > 1 ? "s were" : " was"} decided by 5 points or fewer; ${v.iWon ? "you" : on} won ${v.closeWon} of them.`);
+  if (v.theme) why.push(`What decided ${v.iWon ? "your" : "their"} wins most often: ${v.iWon ? v.theme[0] : v.theme[0].replace("your", "their")} (${v.theme[1]} of ${v.iWon ? v.st.w : v.st.l}).`);
+  const title = decided ? `${v.iWon ? "you won" : on + " won"} ${winW}-${loseW}` : `${v.st.w}-${v.st.l} vs ${on}`;
+  document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="gsst">
+    <h3 id="gsst">Series stats: ${title}</h3>
+    <ul class="sumlist">
+      ${v.mvp ? `<li><b>SERIES MVP</b>${esc(v.mvp.name)}: ${f(v.mvp.p)} pts, ${f(v.mvp.r)} reb, ${f(v.mvp.a)} ast per game.</li>` : ""}
+      ${v.xf && v.xf.over >= 2 ? `<li><b>X-FACTOR</b>${esc(v.xf.name)} (${v.xf.side === "me" ? "yours" : on + "'s"}) averaged ${f(v.xf.p)} points, about ${Math.round(v.xf.over)} more than usual.</li>` : ""}
+      ${v.top ? `<li><b>BEST GAME</b>${esc(v.top.name)} had ${v.top.best.pts} points${v.top.best.reb >= 10 ? `, ${v.top.best.reb} rebounds` : ""}${v.top.best.ast >= 8 ? `, ${v.top.best.ast} assists` : ""} in game ${v.top.best.game} (${v.top.best.won ? "a win" : "a loss"}).</li>` : ""}
+      <li><b>${decided ? `WHY ${v.iWon ? "YOU" : on.toUpperCase()} WON` : "HOW IT WENT"}</b>${why.join(" ")}</li>
+    </ul>
+    ${table(v.mine, "Your team (per game)")}${table(v.theirs, `${on} (per game)`)}
+    <button class="cta" data-act="close" type="button">Done</button></div></div>`;
+}
 const powerOf = L => DD.rate(L).power + DD.outOfPosition(L).v;
 // Swap two of your players; roles follow the player, matchups stay with the position
 function swapPlayers(ids, a, b, assign) {
@@ -1442,7 +1547,7 @@ function renderGauntlet() {
       <p class="verdict ${g.champ ? "g" : st.w === 4 ? "w" : "l"}">${g.champ ? "GAUNTLET CHAMPIONS" : st.w === 4 ? `WON ${st.w}-${st.l}` : g.resigned ? "RESIGNED" : `LOST ${st.w}-${st.l}`}</p>
       ${g.badge ? `<p style="text-align:center"><span class="badge">★ Coaching win: you started as the underdog${showOdds() ? ` (${g.odds0}%)` : ""}</span></p>` : ""}
       <p class="sub">${g.champ ? `You beat ${esc(oname(opp))} to finish all five rounds.` : st.w === 4 ? `${esc(oname(opp))} are out. On to the ${esc(RUNGS[g.rung + 1].toLowerCase())}.` : (g.resigned ? `You resigned against ${esc(oname(opp))} in the ${esc(RUNGS[g.rung].toLowerCase())}. The run is over.` : `${esc(oname(opp))} end your run in the ${esc(RUNGS[g.rung].toLowerCase())}.`)}</p>
-      <div class="actions">${st.w === 4 && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}${g.from === "menu" ? `<button class="ghost" id="gnew" type="button">New Gauntlet draft</button><button class="ghost" id="gback" type="button">Main menu</button>` : `<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}`}</div></div>` : ""}
+      <div class="actions">${st.games.length ? `<button class="ghost" id="gstats" type="button">Series stats</button>` : ""}${st.w === 4 && !g.champ ? `<button class="cta" id="gnext" type="button">Next round</button>` : `<button class="cta alt" id="gagain" type="button">Run it again</button>${g.src && S.result && S.result.id === g.src ? saveBtn() : ""}${g.from === "menu" ? `<button class="ghost" id="gnew" type="button">New Gauntlet draft</button><button class="ghost" id="gback" type="button">Main menu</button>` : `<button class="ghost" id="gback" type="button">${g.from === "result" ? "Back to results" : "Back to the draft"}</button>`}`}</div></div>` : ""}
   </section>`;
   g.fresh = null;
 }
@@ -1582,6 +1687,7 @@ function finish() {
   const season = DD.season(rating.power, r);
   S.result = { id: Date.now(), rating, season }; S.phase = "result"; S.mode = null;
   if (S.gmode === "gauntlet") { gtStart({ ...S.ids }, S.result.id); S.gt.from = "menu"; SFX.power("double"); return; }
+  S.result.stats = seasonAvg(L, season, rating.power, S.result.id, S.assign);
   setTimeout(() => SFX.result(season.wins), 250);
   const b = load("dd-best"); if (!b || season.wins > b.w) store("dd-best", { w: season.wins });
 }
@@ -1599,6 +1705,7 @@ function showSettings() {
       <button type="button" id="details" aria-pressed="${view === "detailed"}"><span>Show advanced stats and roles</span><b>${view === "detailed" ? "On" : "Off"}</b></button>
       <button type="button" id="quickbtn" aria-pressed="${!!load("dd-quick")}"><span>Always quick play (skip roles in Classic)</span><b>${load("dd-quick") ? "On" : "Off"}</b></button>
       <button type="button" id="oddsbtn" aria-pressed="${showOdds()}"><span>Show coaching odds (Gauntlet)</span><b>${showOdds() ? "On" : "Off"}</b></button>
+      <button type="button" id="gpopbtn" aria-pressed="${gPopups()}"><span>Pop-up after every game (Gauntlet)</span><b>${gPopups() ? "On" : "Off"}</b></button>
       <button type="button" id="openhof"><span>Hall of Fame (saved teams)</span><b>›</b></button>
       <button type="button" data-act="info"><span>How power-ups work</span><b>›</b></button>
       <button type="button" id="restart"><span>Start a new draft</span><b>›</b></button>
@@ -1621,6 +1728,8 @@ document.body.addEventListener("click", e => {
   const act = b.dataset.act;
   if (act === "close") { if (e.target === b || b.tagName === "BUTTON") document.getElementById("modal").innerHTML = ""; return; }
   if (act === "info") { showInfo(); return; }
+  if (b.dataset.avg) { const box = b.closest(".avgs"); if (box) { box.querySelectorAll("[data-avg]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    box.querySelectorAll("[data-avgt]").forEach(x => { x.hidden = x.dataset.avgt !== b.dataset.avg; }); SFX.pop(); } return; }
   if (b.id === "settings" || b.id === "msettings") { showSettings(); return; }
   if (ONLINE && ONLINE.view && onlineClick(b, act)) return;
   if (b.id === "goonline") { enterOnline(); return; }
@@ -1672,10 +1781,17 @@ document.body.addEventListener("click", e => {
       if (st.w === 4 && g.odds0 < 50) { g.badge = true; g.coachWins++; }
       if (g.done) gtFinish();
     }
-    render(); buzz(10);
     const nNew = st.games.length - from;
+    if (gPopups() && nNew) {                          // one pop-up per new game; the list behind them doesn't animate
+      g.fresh = null; render(); buzz(10);
+      GPOP = { i: from, end: st.games.length - 1 }; showGamePop(); return;
+    }
+    render(); buzz(10);
     if (!reduced) st.games.slice(from).forEach((x, i) => setTimeout(() => { x.won ? SFX.pop() : SFX.unpop(); }, i * 500 + 150));
-    if (sover(st)) setTimeout(() => SFX.result(g.champ ? 82 : st.w === 4 ? 60 : 20), reduced ? 0 : nNew * 500 + 200);
+    if (sover(st)) {
+      setTimeout(() => SFX.result(g.champ ? 82 : st.w === 4 ? 60 : 20), reduced ? 0 : nNew * 500 + 200);
+      setTimeout(() => { if (S.phase === "gauntlet" && S.gt === g && g.st === st && !atMenu && !document.getElementById("modal").innerHTML) showGtStats(); }, reduced ? 0 : nNew * 500 + 900);   // always
+    }
     return;
   }
   if (b.dataset.lswap) {
@@ -1687,6 +1803,15 @@ document.body.addEventListener("click", e => {
     else swapPlayers(S.ids, a, k, S.assign);
     SFX.place(); buzz(15); render(); return;
   }
+  if (b.id === "gpopnext") { if (GPOP) { GPOP.i++; showGamePop(); } return; }
+  if (b.id === "gpopskip" || b.id === "gpopok") {
+    const skipped = b.id === "gpopskip"; GPOP = null; document.getElementById("modal").innerHTML = "";
+    const st = S.gt && S.gt.st;
+    if (sover(st)) { if (skipped && !reduced) SFX.result(S.gt.champ ? 82 : st.w === 4 ? 60 : 20); showGtStats(); }
+    return;
+  }
+  if (b.id === "gstats") { showGtStats(); SFX.pop(); return; }
+  if (b.id === "gpopbtn") { store("dd-gpop", !gPopups()); showSettings(); return; }
   if (b.id === "gcoach") { S.gt.coachIt = true; SFX.pop(); render(); if (!load("dd-tips")) showTips(); return; }
   if (b.id === "qplay") { finish(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "qcoach") { S.coachIt = true; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
@@ -1762,7 +1887,8 @@ document.body.addEventListener("click", e => {
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
   if (b.id === "oddsbtn") { store("dd-odds", !showOdds()); showSettings(); render(); return; }
   if (b.id === "details") { view = view === "detailed" ? "simple" : "detailed"; store("dd-view", view); S.sort = null; render(); return; }
-  if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null; SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
+  if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null;
+    S.result.stats = seasonAvg(lineup(), S.result.season, S.result.rating.power, S.result.id, S.assign); SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
   if (b.id === "share") { const t = shareText(); const show = () => { document.getElementById("sharebox").innerHTML = `<textarea readonly aria-label="Result text">${esc(t)}</textarea>`; };
     try { navigator.clipboard.writeText(t).then(() => toast("Result copied"), show); } catch (err) { show(); } }
 });
