@@ -256,9 +256,11 @@
     { k: "spark", name: "Sixth-man spark", w: 1.5, use: 1.25, bench: true, auto: true },   // always whoever is sixth man
     { k: "leader", name: "Leader", w: 2.0, use: 1.0, stack: true }   // stacks with anything
   ];
-  // A player can hold one offensive role, one defensive role and Leader. The one offensive double allowed is
-  // primary scorer + floor general (Luka, LeBron, Jokic, Magic), which only pays off fully for a great fit at both.
-  const COMBO = (a, b) => (a === "scorer" && b === "fg") || (a === "fg" && b === "scorer");
+  // A player can hold one offensive role, one defensive role and Leader. Floor general is the one offensive role that
+  // can sit on top of another: with primary scorer (Luka, LeBron, Jokic: a heavy load unless he's great at both),
+  // with second option (Pippen, early Magic: lighter) or with glue guy (Draymond, Iguodala: free).
+  // Primary scorer, second option and glue guy never combine with each other.
+  const COMBO = (a, b) => a !== b && (a === "fg" || b === "fg");
   function canHold(assign, k, slot) {
     const R = ROLES.find(x => x.k === k);
     if (R.stack || R.auto) return true;
@@ -298,6 +300,12 @@
       if (both < 0.7) { const x = -Math.round((0.7 - both) * 30) / 10 - 0.5; v += x; notes.push({ v: x, label: `Heavy load: ${lastName(p)} is scoring and running the offence` }); }
       else notes.push({ v: 0, label: `${lastName(p)} carries the offence as scorer and playmaker` });
     }
+    if (assign.second && assign.second === assign.fg && L[assign.second]) {
+      const p = L[assign.second], both = Math.min(roleFit("second", p), roleFit("fg", p));
+      if (both < 0.6) { const x = -Math.round((0.6 - both) * 20) / 10 - 0.2; v += x; notes.push({ v: x, label: `Stretched: ${lastName(p)} is second option and running the offence` }); }
+      else notes.push({ v: 0, label: `${lastName(p)} runs the offence as the second option` });
+    }
+    if (assign.glue && assign.glue === assign.fg && L[assign.glue]) notes.push({ v: 0, label: `${lastName(L[assign.glue])} is the connector: glue guy who makes the plays` });
     const st = S5.map(s => L[s]).filter(Boolean);
     const alphas = st.filter(p => has(p, "A")), stoppers = alphas.filter(p => !has(p, "S") && !has(p, "R"));
     const pen = (alphas.length >= 4 ? alphas.length - 3 : 0) + (stoppers.length >= 3 ? 2 * (stoppers.length - 2) : 0);
@@ -309,13 +317,14 @@
   }
   function coachRoles(L) {                         // best-fit player for each role, within the one-offence/one-defence rule
     const a = {};
-    for (const k of ["scorer", "fg", "anchor", "second", "glue"]) {
+    for (const k of ["scorer", "second", "fg", "anchor", "glue"]) {
       let best = null, bf = 0.45;
       for (const s of S5) {
         if (!L[s] || !canHold(a, k, s)) continue;
         if (k === "fg" && a.scorer === s && !(roleFit("scorer", L[s]) >= 0.7 && roleFit("fg", L[s]) >= 0.7)) continue;
+        if (k === "fg" && a.second === s && !(roleFit("second", L[s]) >= 0.6 && roleFit("fg", L[s]) >= 0.6)) continue;
         const held = Object.values(a).filter(x => x === s).length;
-        const f = roleFit(k, L[s]) - (k === "fg" && a.scorer === s ? 0.15 : 0) - 0.08 * held;   // spread jobs out when fits are close
+        const f = roleFit(k, L[s]) - (k === "fg" && (a.scorer === s || a.second === s) ? 0.15 : 0) - 0.08 * held;   // spread jobs out when fits are close
         if (f > bf) { bf = f; best = s; }
       }
       if (best) a[k] = best;
@@ -512,6 +521,13 @@
     op.plan = pick;
     return ch.length ? ch : null;
   }
+  function playDuel(st, A, B, r) {
+    const game = playGame(st, A, B, r);
+    const ea = planEffect(A.L, A.plan, B.L, A.plan.def === "press" ? Math.max(0, st.myPress - 1) : 0, B.plan.assign);
+    const eb = planEffect(B.L, B.plan, A.L, B.plan.def === "press" ? Math.max(0, st.opPress - 1) : 0, A.plan.assign);
+    game.whyB = reason({ won: !game.won, us: game.them, them: game.us, box: game.obox, obox: game.box }, B, A, eb, ea);
+    return game;
+  }
   function newSeries(me, op) { return { games: [], w: 0, l: 0, home: me.base >= op.base, myPress: 0, opPress: 0, events: [] }; }
   const over = st => st.w === 4 || st.l === 4;
   // Odds of winning the series with these plans, no adjustments (fixed seed so the number is stable)
@@ -596,6 +612,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, canHold, outOfPosition, posSkill, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, canHold, playDuel, outOfPosition, posSkill, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);

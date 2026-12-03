@@ -1,7 +1,7 @@
 /* Offline support: cache the app shell, serve it when there is no network.
    Bump VERSION whenever you change any file so phones pick up the update. */
-const VERSION = "dd-v29";
-const SHELL = ["./", "index.html", "players.js", "engine.js", "manifest.webmanifest",
+const VERSION = "dd-v32";
+const SHELL = ["./", "index.html", "players.js", "engine.js", "online.js", "firebase-config.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -13,6 +13,8 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin && u.hostname !== "www.gstatic.com") return;   // live game traffic (Firebase) is never cached
   // Network first so updates show up, cache as the offline fallback.
   e.respondWith(
     fetch(e.request).then(res => {

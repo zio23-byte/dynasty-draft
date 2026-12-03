@@ -242,6 +242,29 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .mrow select{min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
 .mrow em{grid-column:1/-1;font-style:normal;color:var(--gold);font-size:13px;margin-top:-2px}
 @media(max-width:560px){.mrow{grid-template-columns:minmax(0,1fr)}}
+/* online 1v1 */
+.mode.online{background:linear-gradient(135deg,#12b886,#0b7a5c);box-shadow:0 5px 0 #075540}
+.modechip.online{background:#0f3a2e;color:#5ee0b5}
+.obar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.obar .side{all:unset;font:700 15px/1.2 "Barlow Condensed",sans-serif}
+.obar .side small{display:block;color:var(--mute);font:500 12px Barlow,sans-serif}
+.obar .side.r{text-align:right}
+.obar .side.on{color:#5ee0b5}
+.otime{font:30px/1 Anton,Impact,sans-serif;min-width:2.2em;text-align:center;color:var(--ink)}
+.otime.low{color:var(--loss)}
+.oppl{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.oppl span{font:600 12px/1.3 Barlow,sans-serif;padding:3px 7px;border-radius:7px;background:var(--panel2);color:var(--mute)}
+.oppl span b{color:var(--ink);font-weight:700}
+.lobby{max-width:520px;margin:0 auto;padding:20px 0;text-align:center}
+.lobby h1{font:clamp(40px,11vw,64px)/.95 Anton,Impact,sans-serif;margin:6px 0}
+.lobby input{width:100%;min-height:48px;margin:6px 0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px;text-align:center}
+.lobby .bigcode{font:clamp(56px,18vw,88px)/1 Anton,Impact,sans-serif;letter-spacing:.12em;color:#5ee0b5;margin:10px 0}
+.lobby .who{display:grid;gap:6px;margin:14px 0}
+.lobby .who div{padding:10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font:700 17px "Barlow Condensed",sans-serif}
+.lobby .row2{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.olog{list-style:none;margin:10px auto 0;padding:0;max-width:520px;color:var(--mute);font-size:13px;text-align:center}
+.ready{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;font:700 12px "Barlow Condensed",sans-serif;background:#123a2c;color:var(--win)}
+.waitb{background:#1d1236}
 /* main menu */
 .logo{background:none;border:0;padding:0;color:inherit}
 .menu{max-width:560px;margin:0 auto;padding:clamp(18px,6vh,56px) 0 20px;text-align:center}
@@ -327,6 +350,8 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 <div class="toast" id="toast" role="status"></div>
 <script src="players.js"></script>
 <script src="engine.js"></script>
+<script src="firebase-config.js"></script>
+<script src="online.js"></script>
 <script>
 {
 const DD = window.DD, C = DD.CONFIG;
@@ -456,12 +481,12 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* ---------- pool shown in the sheet ---------- */
 function sheetRows() {
   const L = lineup(), open = DD.open(L);
-  const taken = new Set(Object.values(L).map(p => p.pid));
+  const taken = new Set(Object.values(L).map(p => p.pid).concat(S.oppTaken || []));
   let rows = P.filter(p => !p.isPrime && p.team === S.cur.team && p.era === S.cur.era && !taken.has(p.pid)).map(p => {
     let show = p, prime = false;
     if (S.prm) { const b = PRIME.get(p.pid); if (b && b.ovr > p.ovr + 0.05) { show = b; prime = true; } }
     const fits = open.filter(s => DD.fits(show, s));
-    return { base: p, show, prime, ok: fits.length > 0 && (!S.prm || prime) };
+    return { base: p, show, prime, ok: !S.watch && fits.length > 0 && (!S.prm || prime) };
   });
   const q = S.q.trim().toLowerCase();
   if (q) rows = rows.filter(x => x.base.name.toLowerCase().includes(q));
@@ -494,7 +519,7 @@ function rowHTML(x) {
       <div class="adv"><span>Value <b>${f1(p.ovr)}</b></span><span>WS/48 <b>${p.ws48.toFixed(3).replace(/^0/, "")}</b></span><span>BPM <b>${p.bpmEst ? "~" : ""}${p.bpm >= 0 ? "+" : ""}${f1(p.bpm)}</b></span><span>Pace-adj ${STATS.map(([k]) => f1(p.adj[k])).join("/")}</span><span>${p.g} games${p.isPrime ? " in " + seasonLabel(p.season) : ""}</span></div>
       <div class="tags">${badges(p)}</div></div>` : "";
   return `<button class="row${sel ? " sel" : ""}${x.prime ? " prime" : ""}" type="button" data-id="${p.id}" data-prime="${x.prime ? 1 : 0}" ${x.ok ? "" : "disabled"}>
-    <div><div class="n">${esc(p.name)}</div><div class="p">${esc(p.pos.join(" • "))}${x.ok ? "" : " · no open spot"}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
+    <div><div class="n">${esc(p.name)}</div><div class="p">${esc(p.pos.join(" • "))}${x.ok || S.watch ? "" : " · no open spot"}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
     <div class="st">${statCells(p)}</div>
     ${x.prime ? `<div class="crown">${ICON.crown}${esc(where(p))}</div>` : ""}${more}</button>`;
 }
@@ -538,6 +563,7 @@ function courtHTML() {
 /* ---------- screens ---------- */
 function bannerHTML() {
   const sp = S.sel != null ? P[S.sel] : null;
+  if (S.watch) return `<div class="banner waitb"><span>${esc(oppName())} is picking${S.cur ? ` from ${esc(code(S.cur.team, S.cur.era))} ${era(S.cur.era)}` : ""}. Their picks disappear from your list.</span></div>`;
   if (S.mode === "trade") return `<div class="banner trade"><span>Trade: tap a player on the court to send him away.</span><button data-act="cancel" type="button">Cancel</button></div>`;
   if (S.move) return `<div class="banner"><span>Moving ${esc(lineup()[S.move].name)}: tap a glowing spot to move him or swap.</span><button data-act="unsel" type="button">Cancel</button></div>`;
   if (sp) return `<div class="banner"><span>Tap a glowing spot on the court for ${esc(sp.name)}${S.selPrime ? " (primed)" : ""}.</span><button data-act="unsel" type="button">Cancel</button></div>`;
@@ -560,7 +586,7 @@ function renderDraft() {
   app.innerHTML = `
   <div class="grid${placing ? " placing" : ""}${sheetup ? " sheetup" : ""}${cur ? "" : " prespin"}">
     <section class="left">
-      <div style="text-align:center"><span class="modechip ${S.gmode === "gauntlet" ? "gaunt" : "classic"}">${S.gmode === "gauntlet" ? "GAUNTLET MODE" : "CLASSIC MODE"}</span></div>
+      ${S.gmode === "online" ? onlineBarHTML() : `<div style="text-align:center"><span class="modechip ${S.gmode === "gauntlet" ? "gaunt" : "classic"}">${S.gmode === "gauntlet" ? "GAUNTLET MODE" : "CLASSIC MODE"}</span></div>`}
       <div class="round">ROUND ${Math.min(filled + 1, C.slots.length)} / ${C.slots.length}</div>
       <div class="prog">${C.slots.map((_, i) => `<i class="${i < filled + 1 ? "on" : ""}"></i>`).join("")}</div>
       <div class="reels">
@@ -568,17 +594,17 @@ function renderDraft() {
         <div class="reel era"><small>ERA</small><div class="window"><div class="reelstrip" id="sEra">${stripItems("era", cur && cur.era)}</div><div class="shade"></div></div></div>
       </div>
       ${cur ? `<div class="respins">
-        <button class="rs" id="rt" type="button" ${canT ? "" : "disabled"}>${ICON.spin}TEAM <em>${S.re.team}</em></button>
-        <button class="rs era" id="re" type="button" ${canE ? "" : "disabled"}>${ICON.spin}ERA <em>${S.re.era}</em></button></div>` : ""}
+        <button class="rs" id="rt" type="button" ${canT && !S.watch ? "" : "disabled"}>${ICON.spin}TEAM <em>${S.re.team}</em></button>
+        <button class="rs era" id="re" type="button" ${canE && !S.watch ? "" : "disabled"}>${ICON.spin}ERA <em>${S.re.era}</em></button></div>` : ""}
       ${bannerHTML()}
       ${courtHTML()}
       ${cur && S.showCourt ? `<p class="note" style="text-align:center"><button class="ghost" type="button" data-act="court">Back to players</button></p>` : ""}
       ${view === "detailed" && filled ? `<p class="note pnote">Power ${f1(R.power)} · stats ${f1(R.talent)} · pedigree +${f1(R.pedigree)} · chemistry ${R.chem >= 0 ? "+" : ""}${f1(R.chem)}</p>` : ""}
-      ${cur ? "" : `<button class="spinbig" id="spin" type="button">SPIN</button>`}
+      ${cur ? "" : S.watch ? `<p class="sub" style="text-align:center">Waiting for ${esc(oppName())} to spin…</p>` : `<button class="spinbig" id="spin" type="button">SPIN</button>`}
     </section>
     <section class="sheet" id="sheet">
       ${cur ? `<button class="handle" type="button" data-act="court" aria-label="Show the court"><svg viewBox="0 0 26 14"><path d="M3 3l10 8 10-8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button>
-      <h2>${esc(code(cur.team, cur.era))} · ${era(cur.era)}</h2>
+      <h2>${esc(code(cur.team, cur.era))} · ${era(cur.era)}${S.watch ? ` <small style="color:var(--mute);font-size:15px">${esc(oppName())} is picking</small>` : ""}</h2>
       <div class="tools">
         <input id="q" type="search" placeholder="Search…" value="${esc(S.q)}" aria-label="Search players">
         ${["ALL", "G", "F", "C"].map(f => `<button class="fb" type="button" data-filt="${f}" aria-pressed="${S.filt === f}">${f}</button>`).join("")}
@@ -598,11 +624,12 @@ function howHTML() {
   <p><b>Impact</b>: Win Shares per 48 minutes and Box Plus/Minus for that stint. Each stint leans on the player's best four seasons there (other seasons count about a third), so a decade card reflects his peak more than his rookie or farewell years. BPM did not exist before 1973-74, so it is estimated from WS/48 (shown with ~).</p>
   <p><b>Pedigree</b>: All-Star selections, All-NBA (1st, 2nd and 3rd team), All-Defense (1st and 2nd team), MVPs, Finals MVPs, DPOYs and rings earned during that run with that team, so 90s Dirk has none and 2010s Dirk has his ring and Finals MVP. Rings count fully for stars but only about 10% for role players.</p>
   <p><b>Chemistry</b>: it's about fit, not star count, and it was tested against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters: almost every real team has a decent passer and shot-blocker, so you're only penalised when your five are thinner than nearly any real team, and an elite one earns a modest bonus. Spacing comes from shooters. Perimeter defence is graded by defensive box plus/minus: stoppers earn a bonus, average guards and wings cost nothing. Your sixth man covers part of whatever the starters lack. Stars coexist when they can play off the ball: a lineup only clashes with several ball-dominant scorers who can't shoot. Glue guys (low usage, team much better with them on the floor), leaders (multiple-time All-Stars on 60%+ winning teams) and closers (Finals MVP or Clutch Player of the Year) help, and real teammates get a bonus only if they actually played together.</p>
-  <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. You can also swap your lineup there, sixth man included; playing someone out of position is allowed but costs power, less if he has the skills that position needs. Each player can hold one offensive role, one defensive role and Leader; primary scorer plus floor general is allowed but is a heavy load unless he's great at both. In the Gauntlet you also pick a defence (man, zone, press or switch), who guards who (five matchups, position against position by default; they only apply in man or press) and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
+  <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. You can also swap your lineup there, sixth man included; playing someone out of position is allowed but costs power, less if he has the skills that position needs. Each player can hold one offensive role, one defensive role and Leader. Floor general can sit on top of another offensive role: with primary scorer it's a heavy load unless he's great at both, with second option it's lighter, and with glue guy it's free (the Draymond role). Primary scorer, second option and glue guy never combine. In the Gauntlet you also pick a defence (man, zone, press or switch), who guards who (five matchups, position against position by default; they only apply in man or press) and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
   <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes, less for a single lockout- or COVID-shortened season), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
 }
 function powerBarHTML() {
+  if (S.gmode === "online") return onlinePowerBar();
   const L = lineup(), filled = Object.keys(L).length;
   const can = {
     // power-ups stack: any unused ones can be switched on in the same round
@@ -642,11 +669,320 @@ function renderResult() {
   </section>${howHTML()}`;
 }
 function render() {
-  atMenu ? renderMenu() : S.phase === "roles" ? renderRoles() : S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
+  atMenu ? renderMenu() : ONLINE && ONLINE.view ? renderOnline() : S.phase === "roles" ? renderRoles() : S.phase === "result" ? renderResult() : S.phase === "gauntlet" ? renderGauntlet() : renderDraft();
   placeStrips();
   if (document.getElementById("setbox")) showSettings();
 }
 
+
+/* ---------- Online 1v1 ----------
+   ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
+   While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
+   reels are the same as in single player. The solo game waits in ONLINE.solo. */
+let ONLINE = null;
+if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
+const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
+const myName = () => load("dd-name") || "";
+function onlineState() {
+  return { v: P.length, gmode: "online", phase: "draft", ids: {}, cur: null, re: { team: 3, era: 3 }, quota: 1, mode: null, sel: null, selPrime: false,
+    pu: { double: 0, trade: 0, prime: 0, block: 0 }, move: null, q: "", filt: "ALL", sort: null, oppTaken: [], watch: false };
+}
+function enterOnline(code) {
+  if (!ONLINE) ONLINE = { code: null, me: null, room: null, plan: null, planGame: -1, locked: false };
+  if (!ONLINE.view) { ONLINE.solo = S; ONLINE.ui = ONLINE.ui || onlineState(); S = ONLINE.ui; ONLINE.view = true; }
+  if (code) ONLINE.joinCode = code;
+  atMenu = false; if (ONLINE.room) syncS(ONLINE.room); render(); window.scrollTo({ top: 0 });
+}
+function leaveOnlineView() { if (ONLINE && ONLINE.view) { ONLINE.ui = S; S = ONLINE.solo; ONLINE.view = false; } }
+// remembered per device (per tab in the same-browser test mode, so two tabs can play each other)
+const ONLINE_STORE = /[?&]net=local/.test(location.search) ? sessionStorage : localStorage;
+function saveOnline() { try { ONLINE_STORE.setItem("dd-online", JSON.stringify(ONLINE && ONLINE.code ? { code: ONLINE.code, me: ONLINE.me } : null)); } catch (e) {} }
+function loadOnline() { try { return JSON.parse(ONLINE_STORE.getItem("dd-online")); } catch (e) { return null; } }
+async function act(fn) {
+  try { const res = await NET.backend.txn(ONLINE.code, fn); return res.ok; }
+  catch (e) { toast("Connection problem. Check your internet and try again."); return false; }
+}
+async function watchRoom(code, me) {
+  await NET.connect();
+  if (ONLINE.off) ONLINE.off();
+  ONLINE.code = code; ONLINE.me = me; saveOnline();
+  ONLINE.off = NET.backend.watch(code, onRoom);
+}
+function onRoom(raw) {
+  const R = ONL.norm(raw), prev = ONLINE.room; ONLINE.room = R;
+  if (!R) { if (ONLINE.view) render(); return; }
+  if (R.phase === "series" || R.phase === "done") {
+    const z = R.series;
+    if (z && ONLINE.planGame !== z.gameNo) {          // new game to plan: start from what I used last time
+      ONLINE.planGame = z.gameNo; ONLINE.locked = false;
+      ONLINE.plan = JSON.parse(JSON.stringify(z.plans[ONLINE.me]));
+      ONLINE.plan.assign = ONLINE.plan.assign || {}; ONLINE.plan.match = ONLINE.plan.match || {}; ONLINE.plan.ids = ONLINE.plan.ids || { ...R.L[ONLINE.me] };
+      if (prev && prev.series && z.st.games.length > prev.series.st.games.length) ONLINE.fresh = prev.series.st.games.length;
+    }
+  }
+  if (prev && prev.phase === "lobby" && R.phase === "draft") { SFX.lever(); buzz(20, 2); }
+  if (R.phase === "lobby") { ONLINE.planGame = -1; ONLINE.plan = null; if (ONLINE.view && S === ONLINE.ui && Object.keys(S.ids).length) Object.assign(S, onlineState()); }
+  if (R.phase === "draft" && (!prev || !prev.turn || prev.turn.who !== R.turn.who || prev.pickNo !== R.pickNo) && R.turn.who === ONLINE.me) { SFX.ding(); buzz(30, 2); }
+  if (!ONLINE.view) return;
+  if (R.phase === "series" && prev && prev.phase === "series" && !spinning) {
+    // the opponent editing their (secret) plan shouldn't redraw your screen and close the menu you're using
+    const z = R.series, sig = x => { const q = x.series, me = ONLINE.me, op = ONL.other(me);
+      return JSON.stringify([q.gameNo, q.st.games.length, q.ready.a, q.ready.b, q.scout.a, q.scout.b, q.deadline, q.scout[me] ? q.plans[op] : 0, q.plans[op] && q.plans[op].ids]); };
+    if (sig(prev) === sig(R)) return;
+  }
+  const t = R.phase === "draft" ? R.turn : null, pt = prev && prev.turn;
+  const spinChanged = t && t.spin && (!pt || pt.n !== t.n) && (!S.cur || S.cur.team !== t.spin.team || S.cur.era !== t.spin.era);
+  if (spinning) { ONLINE.pending = true; return; }
+  syncS(R, spinChanged);
+  if (spinChanged && !reduced) {
+    render();
+    const which = S.cur && S.cur.team !== t.spin.team && S.cur.era === t.spin.era ? "team" : S.cur && S.cur.era !== t.spin.era && S.cur.team === t.spin.team ? "era" : "both";
+    animateReels(which, t.spin, () => { S.cur = t.spin; S.q = ""; S.showCourt = false;
+      if (ONLINE.pending) { ONLINE.pending = false; syncS(ONLINE.room); } render(); });
+    return;
+  }
+  render();
+  if (ONLINE.fresh != null && !reduced) { const z = R.series, n0 = ONLINE.fresh; z.st.games.slice(n0).forEach((g, i) => setTimeout(() => { (ONLINE.me === "a" ? g.won : !g.won) ? SFX.pop() : SFX.unpop(); }, 150 + i * 500)); }
+  ONLINE.fresh = null;
+}
+// Build the draft-screen state from the room (keepCur: leave the reels where they are so they can animate)
+function syncS(R, keepCur) {
+  const me = ONLINE.me, op = ONL.other(me);
+  S.ids = { ...R.L[me] };
+  S.oppTaken = Object.values(R.L[op]).map(id => P[id] && P[id].pid).filter(x => x != null);
+  S.re = { ...R.re[me] }; S.pu = { ...R.pu[me] };
+  if (R.phase === "draft") {
+    const t = R.turn, mine = t.who === me;
+    if (!keepCur) S.cur = t.spin || null;
+    S.watch = !mine; S.quota = t.left; S.dbl = mine && !!t.dbl && t.left === 2;
+    if (!mine || !t.spin) { S.sel = null; S.selPrime = false; S.prm = S.prm && mine; if (S.mode === "trade" && !mine) S.mode = null; }
+    if (S.move && !S.ids[S.move]) S.move = null;
+  }
+}
+function secsLeft(dl) { return Math.max(0, Math.ceil((dl - NET.now()) / 1000)); }
+function onlineBarHTML() {
+  const R = ONLINE.room, me = ONLINE.me, op = ONL.other(me), t = R.turn, mine = t.who === me;
+  const opL = ONL.lineupOf(P, R.L[op]);
+  return `<div class="obar"><div class="side ${mine ? "on" : ""}">${esc(R.players[me].name)}<small>${mine ? (t.spin ? "your pick" : "your turn: spin") : "you"}</small></div>
+      <div class="otime" id="otimer">${secsLeft(t.deadline)}</div>
+      <div class="side r ${mine ? "" : "on"}">${esc(oppName())}<small>${mine ? "waiting" : t.spin ? "picking" : "spinning"}</small></div></div>
+    <div class="oppl" aria-label="${esc(oppName())}'s team">${C.slots.map(s => `<span>${s === "6TH" ? "6th" : s} ${opL[s] ? `<b>${esc(last(opL[s].name))}</b>` : "—"}</span>`).join("")}</div>
+    <div class="round" style="margin-top:0">PICK ${Math.min((R.pickNo || 0) + 1, 12)} / 12</div>`;
+}
+function onlinePowerBar() {
+  const R = ONLINE.room, t = R.turn, mine = t.who === ONLINE.me, L = lineup(), filled = Object.keys(L).length;
+  const can = {
+    double: mine && t.spin && !S.pu.double && DD.open(L).length >= 2 && t.left === 1 && R.seq.indexOf(ONLINE.me, 1) > 0,
+    trade: mine && t.spin && !S.pu.trade && filled > 0 && S.mode !== "trade" && S.sel == null,
+    prime: mine && t.spin && !S.pu.prime && !S.prm && S.sel == null && S.mode !== "trade",
+    block: !mine && t.spin && !S.pu.block && !t.blocked
+  };
+  const isOn = { double: S.dbl, prime: S.prm, trade: S.mode === "trade", block: false };
+  const ALL = Object.assign({}, PU, { block: { name: "Block", icon: hex("#7a1d2b", "#ff8a9a", `<g transform="translate(16 15)"><circle cx="16" cy="19" r="13" fill="none" stroke="#ff8a9a" stroke-width="4"/><path d="M7 28 25 10" stroke="#ff8a9a" stroke-width="4"/></g>`) } });
+  return `<div class="pbar"><div class="in"><button class="info" data-act="info" type="button" aria-label="About power-ups">i</button>
+    ${Object.entries(ALL).map(([k, u]) => `<button class="pu${isOn[k] ? " on" : ""}${S.pu[k] ? " used" : ""}" type="button" data-opu="${k}" ${can[k] || (isOn[k] && (k !== "double" || S.quota === 2)) ? "" : "disabled"} aria-label="${u.name}${S.pu[k] ? ", used" : ""}">
+      ${u.icon}<span class="ct">${S.pu[k] ? 0 : 1}</span>${u.name}</button>`).join("")}</div></div>`;
+}
+function renderOnline() {
+  const R = ONLINE.room;
+  if (!ONLINE.code || !R) return renderLobbyStart();
+  if (R.phase === "lobby") return renderLobby(R);
+  if (R.phase === "left") {
+    app.innerHTML = `<section class="lobby"><h1>GAME OVER</h1><p class="sub">${esc(R.players[R.leaver] ? R.players[R.leaver].name : "A player")} left the game.</p>
+      <div class="row2"><button class="cta" id="oexit" type="button">Main menu</button></div></section>`; return;
+  }
+  if (R.phase === "draft") return renderDraft();
+  return renderSeries(R);
+}
+function renderLobbyStart() {
+  const ok = NET.available(), jc = ONLINE.joinCode || "";
+  app.innerHTML = `<section class="lobby">
+    <div style="text-align:center"><span class="modechip online">ONLINE 1V1</span></div>
+    <h1>PLAY A<br>FRIEND</h1>
+    ${ok ? "" : `<p class="warn">Online play isn't switched on yet: the Firebase config still needs to go into <b>firebase-config.js</b>.</p>`}
+    <p class="sub">Snake draft, a spin for every pick, 10 seconds once the reels stop. Then a best-of-seven where you set your plan before every game.</p>
+    <input id="oname" data-oname="1" placeholder="Your name" maxlength="16" value="${esc(myName())}" aria-label="Your name">
+    <div class="row2"><button class="cta" id="ocreate" type="button" ${ok ? "" : "disabled"}>Create a game</button></div>
+    <p class="sub" style="margin-top:18px">Got a code from a friend?</p>
+    <input id="ocode" placeholder="1234" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(jc)}" style="letter-spacing:.3em" aria-label="Game code">
+    <div class="row2"><button class="cta alt" id="ojoin" type="button" ${ok ? "" : "disabled"}>Join game</button><button class="ghost" id="oexit" type="button">Back</button></div>
+  </section>`;
+}
+function renderLobby(R) {
+  const host = ONLINE.me === "a", link = location.origin + location.pathname + "?room=" + R.code + (/[?&]net=local/.test(location.search) ? "&net=local" : "");
+  app.innerHTML = `<section class="lobby">
+    <div style="text-align:center"><span class="modechip online">ONLINE 1V1${R.round > 1 ? ` · REMATCH ${R.round - 1}` : ""}</span></div>
+    <p class="sub" style="margin:10px 0 0">Game code</p><div class="bigcode">${esc(R.code)}</div>
+    <div class="row2"><button class="cta alt" id="oshare" type="button" data-link="${esc(link)}">Share link</button><button class="ghost" id="ocopy" type="button" data-code="${esc(R.code)}">Copy code</button></div>
+    <div class="who"><div>${esc(R.players.a.name)} <small>(host)</small></div><div>${R.players.b ? esc(R.players.b.name) : `<span style="color:var(--mute)">Waiting for a friend to join…</span>`}</div></div>
+    ${host ? `<div class="row2"><button class="cta" id="ostart" type="button" ${R.players.b ? "" : "disabled"}>Start the draft</button></div>` : `<p class="sub">Waiting for ${esc(R.players.a.name)} to start the draft.</p>`}
+    <p class="sub">A coin flip decides who picks first; the second picker gets home court.</p>
+    <div class="row2"><button class="ghost" id="oleave" type="button">Leave</button></div>
+  </section>`;
+}
+function onlineGames(R) {                       // the series from this phone's point of view
+  const st = R.series.st, a = ONLINE.me === "a";
+  return { games: st.games.map(g => a ? g : { won: !g.won, home: !g.home, us: g.them, them: g.us, box: g.obox, obox: g.box, why: g.whyB || g.why }),
+    events: [], w: a ? st.w : st.l, l: a ? st.l : st.w };
+}
+function planSummary(pl, myL, oppL) {
+  const S5 = ["PG", "SG", "SF", "PF", "C"], parts = [DD.SCHEMES[pl.def], pl.pace === "push" ? "pushing the pace" : "half-court"];
+  if ((pl.def === "man" || pl.def === "press") && pl.match) {
+    const key = S5.reduce((a, x) => (myL[x] && (!myL[a] || myL[x].adj.pts > myL[a].adj.pts) ? x : a), "PG");
+    const d = S5.find(x => pl.match[x] === key); if (d && oppL[d] && myL[key]) parts.push(`${last(oppL[d].name)} on ${last(myL[key].name)}`);
+  }
+  if (pl.assign && pl.assign.scorer && oppL[pl.assign.scorer]) parts.push(`${last(oppL[pl.assign.scorer].name)} as primary scorer`);
+  return parts.join(" · ");
+}
+function renderSeries(R) {
+  const z = R.series, me = ONLINE.me, op = ONL.other(me), st = onlineGames(R), done = R.phase === "done";
+  const pl = ONLINE.plan, myL = ONL.lineupOf(P, pl.ids), oppL = ONL.sideLineup(P, R, op), S5 = ["PG", "SG", "SF", "PF", "C"];
+  const gm = gamesHTML(st, ONLINE.fresh);
+  const iWon = R.winner === me, power = ONL.power(DD, myL);
+  const scouted = z.scout[me];
+  const planBody = `<section class="plan" aria-label="Game plan">
+    <h3>Scouting report <small>${esc(oppName())}</small></h3>${scoutHTML({ L: oppL }, myL)}
+    ${scouted ? `<p class="theyplay"><b>Scouted:</b> ${esc(planSummary(z.plans[op], myL, oppL))}${z.ready[op] ? " (locked in)" : " (they can still change it)"}</p>` : ""}
+    <h3>Assignments</h3>${rolesHTML(myL, pl.assign, "data-arole")}
+    <h3>Lineup <small>power ${f1(power)}${DD.outOfPosition(myL).v ? ` · ${f1(DD.outOfPosition(myL).v)} out of position` : ""}</small></h3>${lineupHTML(myL, S.lsel)}
+    <h3>Defence</h3>
+    <div class="seg">${Object.entries(DD.SCHEMES).map(([k, n]) => `<button type="button" data-def="${k}" aria-pressed="${pl.def === k}">${n === "Full-court press" ? "Press" : n === "Switch everything" ? "Switch" : n === "Man-to-man" ? "Man" : n}</button>`).join("")}</div>
+    <p class="hint">${SCHEME_HELP[pl.def]}${pl.def === "press" && (me === "a" ? z.st.myPress : z.st.opPress) >= 2 ? " <b>You've pressed two straight games: your legs are going.</b>" : ""}</p>
+    <h3>Matchups <small>who guards each of their players</small></h3>
+    ${pl.def === "man" || pl.def === "press" ? `<div class="mus">${S5.filter(t => oppL[t]).map(t => { const A = oppL[t], d = S5.find(x => pl.match[x] === t), D = d ? myL[d] : null;
+      const gp = D ? Math.min(...D.pos.flatMap(a => A.pos.map(b => Math.abs(S5.indexOf(a) - S5.indexOf(b))))) : 0;
+      return `<label class="mrow"><span><b>${t}</b>${esc(A.name)} <small style="color:var(--mute)">${f1(A.adj.pts)} ppg · guarded by</small></span><select data-mt="${t}" aria-label="Who guards ${esc(A.name)}">${S5.filter(x => myL[x]).map(x => `<option value="${x}" ${d === x ? "selected" : ""}>${x} · ${esc(myL[x].name)}</option>`).join("")}</select>${gp >= 2 ? `<em>Size mismatch: very different positions</em>` : ""}</label>`; }).join("")}</div>`
+      : `<p class="hint">${pl.def === "zone" ? "In a zone" : "When you switch everything"}, nobody has a fixed man, so matchups don't apply.</p>`}
+    <h3>Pace</h3>
+    <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}</button>`).join("")}</div>
+    <div class="planbar"><button class="ghost" id="ocoach" type="button">Coach's pick</button>
+      <button class="ghost" id="oscout" type="button" ${scouted ? "disabled" : ""}>${scouted ? "Scout used" : "Scout their plan (once)"}</button></div>
+  </section>`;
+  app.innerHTML = `<section class="gt">
+    <div style="text-align:center"><span class="modechip online">ONLINE 1V1</span></div>
+    <h1>${done ? (iWon ? "YOU WIN" : "YOU LOSE") : `GAME ${Math.min(z.gameNo + 1, 7)}`}</h1>
+    <div class="obar"><div class="side on">${esc(R.players[me].name)}<small>${z.home === me ? "home court" : ""}${!done && z.ready[me] ? `<span class="ready">locked in</span>` : ""}</small></div>
+      <div class="otime" id="otimer">${done ? `${st.w}-${st.l}` : secsLeft(z.deadline)}</div>
+      <div class="side r">${esc(oppName())}<small>${z.home === op ? "home court" : ""}${!done && z.ready[op] ? `<span class="ready">locked in</span>` : ""}</small></div></div>
+    ${done ? "" : `<p class="sub">Series ${st.w}-${st.l}. ${z.gameNo === 0 ? "Set your plan for game 1." : "Adjust for the next game, or lock in what you have."} Plans stay secret until the game is played.</p>`}
+    <div class="vs">${sideHTML("Your team", myL, power)}<div class="mid">VS</div>${sideHTML(oppName(), oppL, ONL.power(DD, oppL))}</div>
+    ${st.games.length ? gm.html : ""}
+    ${done ? `<p class="verdict ${iWon ? "w" : "l"}">${iWon ? `WON ${st.w}-${st.l}` : `LOST ${st.w}-${st.l}`}</p>
+      <div class="actions">${me === "a" ? `<button class="cta" id="orematch" type="button">Rematch</button>` : `<p class="sub">The host can start a rematch.</p>`}<button class="ghost" id="oexit2" type="button">Main menu</button></div>`
+      : planBody + `<div class="actions" style="justify-content:center"><button class="cta" id="olock" type="button">${z.ready[me] ? "Locked in ✓ (tap to update)" : "Lock in"}</button><button class="ghost" id="oleave" type="button">Leave</button></div>`}
+  </section>`;
+}
+const curPlan = () => (ONLINE && ONLINE.view ? ONLINE.plan : S.gt.plan);
+function planChanged() {                         // online: every change is saved, so a timeout uses your latest plan
+  if (ONLINE && ONLINE.view && ONLINE.room && ONLINE.room.phase === "series") act(ONL.submit(ONLINE.me, JSON.parse(JSON.stringify(ONLINE.plan)), ONLINE.room.series.ready[ONLINE.me] === 1));
+  render();
+}
+function onlineClick(b, act_) {
+  const R = ONLINE.room, me = ONLINE.me, now = () => NET.now();
+  const id = b.id;
+  if (id === "oexit" || id === "oexit2") { if (ONLINE.room && (ONLINE.room.phase === "done" || ONLINE.room.phase === "left")) { if (ONLINE.off) ONLINE.off(); ONLINE.code = null; ONLINE.room = null; ONLINE.ui = null; saveOnline(); } leaveOnlineView(); atMenu = true; render(); return true; }
+  if (id === "ocreate") {
+    const name = (document.getElementById("oname").value || "").trim().slice(0, 16) || "Player 1"; store("dd-name", name);
+    (async () => {
+      try { const uid = await NET.connect();
+        for (let i = 0; i < 6; i++) { const c = ONL.newCode(); const res = await NET.backend.txn(c, ONL.create(c, uid, name)); if (res.ok) { await watchRoom(c, "a"); return; } }
+        toast("Couldn't create a game. Try again.");
+      } catch (e) { toast("Couldn't connect. Check your internet and the Firebase setup."); }
+    })(); return true;
+  }
+  if (id === "ojoin") {
+    const name = (document.getElementById("oname").value || "").trim().slice(0, 16) || "Player 2"; store("dd-name", name);
+    const c = (document.getElementById("ocode").value || "").trim().toUpperCase();
+    if (!/^[0-9]{4}$/.test(c)) { toast("Enter the 4-digit code."); return true; }
+    (async () => {
+      try { const uid = await NET.connect(); const room = ONL.norm(await NET.backend.get(c));
+        if (!room) { toast("No game with that code."); return; }
+        if (room.players.a && room.players.a.uid === uid) { await watchRoom(c, "a"); return; }
+        if (room.players.b && room.players.b.uid === uid) { await watchRoom(c, "b"); return; }
+        if (room.players.b) { toast("That game is full."); return; }
+        const res = await NET.backend.txn(c, ONL.join(uid, name)); if (res.ok) await watchRoom(c, "b"); else toast("Couldn't join that game.");
+      } catch (e) { toast("Couldn't connect. Check your internet and the Firebase setup."); }
+    })(); return true;
+  }
+  if (!R) return false;
+  if (id === "oshare") { const link = b.dataset.link; if (navigator.share) navigator.share({ title: "Dynasty Draft 1v1", text: `Join my Dynasty Draft game: code ${R.code}`, url: link }).catch(() => {}); else navigator.clipboard?.writeText(link).then(() => toast("Link copied")); return true; }
+  if (id === "ocopy") { navigator.clipboard?.writeText(b.dataset.code).then(() => toast("Code copied"), () => toast(b.dataset.code)); return true; }
+  if (id === "ostart") { act(ONL.start(now(), Math.random)); return true; }
+  if (id === "oleave") {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to leave"; return true; }
+    act(ONL.leave(me)).then(() => { if (ONLINE.off) ONLINE.off(); ONLINE.code = null; ONLINE.room = null; ONLINE.ui = null; saveOnline(); leaveOnlineView(); atMenu = true; render(); }); return true;
+  }
+  if (id === "orematch") { act(ONL.rematch()); return true; }
+  if (R.phase === "series") {
+    if (id === "olock") { ONLINE.locked = true; act(ONL.submit(me, JSON.parse(JSON.stringify(ONLINE.plan)), true)); SFX.ding(); buzz(15); return true; }
+    if (id === "ocoach") { const oppL = ONL.sideLineup(P, R, ONL.other(me)), myL = ONL.lineupOf(P, ONLINE.plan.ids); const ids = ONLINE.plan.ids; ONLINE.plan = DD.coachPlan(myL, oppL); ONLINE.plan.ids = ids; SFX.ding(); planChanged(); return true; }
+    if (id === "oscout") { act(ONL.scout(me)); SFX.power("prime"); return true; }
+    return false;
+  }
+  if (R.phase !== "draft") return false;
+  const t = R.turn, mine = t.who === me;
+  if (id === "spin") { if (mine && !t.spin) { buzz(15); act(ONL.spin(DD, P, me, now(), Math.random)); } return true; }
+  if (id === "rt" || id === "re") { if (mine && t.spin) { buzz(10); S.sel = null; act(ONL.respin(DD, P, me, id === "rt" ? "team" : "era", now(), Math.random)); } return true; }
+  if (b.dataset.opu) {
+    const k = b.dataset.opu;
+    if (k === "block") { act(ONL.block(DD, P, me, now(), Math.random)); SFX.power("trade"); buzz(20, 2); return true; }
+    if (k === "double") { if (S.dbl) return true; act(ONL.double(DD, P, me)); SFX.power("double"); return true; }
+    if (k === "trade") { S.mode = S.mode === "trade" ? null : "trade"; S.sel = null; SFX.power("trade"); render(); return true; }
+    if (k === "prime") { S.prm = !S.prm; S.sel = null; S.selPrime = false; SFX.power("prime"); render(); return true; }
+  }
+  if (b.classList.contains("row") && S.watch) return true;
+  if (b.classList.contains("jer")) {
+    const slot = b.dataset.slot, L = lineup();
+    if (S.mode === "trade") { if (!L[slot]) { toast("Tap one of your players."); return true; } S.mode = null; act(ONL.trade(P, me, slot)); SFX.whoosh(); return true; }
+    if (S.sel != null) {
+      if (!mine) return true;
+      if (L[slot]) { toast("That spot is taken."); return true; }
+      if (!DD.fits(P[S.sel], slot)) { SFX.buzz(); buzz(30, 2); toast(`${P[S.sel].name} can't play ${slot}.`); return true; }
+      const pid = S.sel; S.sel = null; S.selPrime = false; S.prm = false; SFX.place(); buzz(20, 2);
+      act(ONL.place(DD, P, me, pid, slot, now())); return true;
+    }
+    if (S.move) {
+      const from = S.move; S.move = null;
+      if (from !== slot) act(ONL.move(DD, P, me, from, slot)).then(ok => { if (!ok) { SFX.buzz(); toast("They can't swap: check positions."); } else SFX.place(); });
+      render(); return true;
+    }
+    if (L[slot]) { S.move = slot; SFX.pop(); render(); return true; }
+    toast(mine ? (S.cur ? "Pick a player from the list first." : "Spin first.") : `${oppName()} is picking.`); return true;
+  }
+  return false;
+}
+// The clock: shows the time left and makes sure a stalled turn or plan always moves on
+function onlineTick() {
+  if (!ONLINE || !ONLINE.code || !ONLINE.room || !NET.backend) return;
+  const R = ONLINE.room, me = ONLINE.me, now = NET.now(), el = document.getElementById("otimer");
+  if (R.phase === "draft") {
+    const t = R.turn, left = t.deadline - now;
+    if (el && ONLINE.view) { el.textContent = Math.max(0, Math.ceil(left / 1000)); el.classList.toggle("low", left < 4000); }
+    if (t.who === me && t.spin && S === ONLINE.ui && S.sel != null && left < 350 && left > 0 && !ONLINE.autoPlaced) {   // you'd picked someone: put him in his best spot
+      const p = P[S.sel], open = DD.open(lineup()), slot = open.filter(x => x !== "6TH").find(x => DD.fits(p, x)) || open.find(x => DD.fits(p, x));
+      if (slot) { ONLINE.autoPlaced = true; const pid = S.sel; S.sel = null; act(ONL.place(DD, P, me, pid, slot, now)).then(() => { ONLINE.autoPlaced = false; }); }
+    }
+    const key = t.who + ":" + t.deadline;
+    if (left <= 0 && ONLINE.lastTimeout !== key && (t.who === me || left < -ONL.T.stale)) {
+      ONLINE.lastTimeout = key; act(ONL.timeout(DD, P, t.who, now, Math.random));
+    }
+  } else if (R.phase === "series") {
+    const z = R.series, left = z.deadline - now;
+    if (el && ONLINE.view) { el.textContent = Math.max(0, Math.ceil(left / 1000)); el.classList.toggle("low", left < 5000); }
+    const key = "g" + z.gameNo + ":" + z.deadline;
+    if (((z.ready.a && z.ready.b) || left < -ONL.T.grace) && ONLINE.lastPlay !== key) { ONLINE.lastPlay = key; act(ONL.play(DD, P, now, z.gameNo)); }
+  }
+}
+setInterval(onlineTick, 250);
+window.__dd = () => ({ ONLINE, S, P });           // read-only peek for the automated tests
+function onlineBoot() {
+  const q = (new URLSearchParams(location.search).get("room") || "").toUpperCase(), saved = loadOnline();
+  if (saved && saved.code && NET.available() && (!q || q === saved.code)) {          // resume the game you were in
+    ONLINE = { code: null, me: null, room: null, plan: null, planGame: -1, locked: false };
+    watchRoom(saved.code, saved.me).catch(() => {});
+  }
+  if (q) enterOnline(q);
+}
 
 /* ---------- Main menu ---------- */
 function inProgress() {
@@ -674,6 +1010,8 @@ function renderMenu() {
         <span><b>CLASSIC</b><span>Draft six players, then play an 82-game season and the playoffs. Can you go 82-0?</span></span></button>
       <button class="mode gaunt" type="button" data-mode="gauntlet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a4 4 0 0 1-3 4M7 5H4v2a4 4 0 0 0 3 4"/></svg>
         <span><b>GAUNTLET</b><span>Draft six players, then survive five best-of-seven series against history's best teams, up to the '92 Dream Team.</span></span></button>
+      <button class="mode online" type="button" id="goonline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M10.5 10.5l3 3M3 21c0-3 2-5 5-5M21 3c0 3-2 5-5 5"/></svg>
+        <span><b>ONLINE 1V1</b><span>${ONLINE && ONLINE.code ? `Back to your game ${esc(ONLINE.code)}.` : "Snake-draft against a friend with a code, then coach a best-of-seven, game by game."}</span></span></button>
     </div>
     <div class="mstats"><span><b>${best ? best.w + "-" + (82 - best.w) : "—"}</b>best record</span><span><b>${gb ? (gb.champ ? "5/5" : gb.cleared + "/5") : "—"}</b>best Gauntlet</span><span><b>${saved}</b>saved teams</span></div>
     <div class="mlinks"><button class="ghost" id="openhof" type="button">Hall of Fame</button><button class="ghost" id="msettings" type="button">Settings & how it works</button></div>
@@ -912,7 +1250,7 @@ function renderRoles() {
   app.innerHTML = `<section class="rolesbox">
     <div style="text-align:center"><span class="modechip classic">CLASSIC MODE</span></div>
     <h1>SET YOUR ROLES</h1>
-    <p class="sub">Who leads, who scores, who runs the offence, who anchors the defence. Each player can take one offensive role, one defensive role and Leader; a star can be primary scorer and floor general, but it's a heavy load unless he's great at both. Coach's pick is already filled in.</p>
+    <p class="sub">Who leads, who scores, who runs the offence, who anchors the defence. Each player can take one offensive role, one defensive role and Leader, and floor general can be added on top of scorer, second option or glue guy. Coach's pick is already filled in.</p>
     <div class="plan"><h3>Lineup <small>${DD.outOfPosition(L).v ? `${f1(DD.outOfPosition(L).v)} out of position` : "everyone in position"}</small></h3>${lineupHTML(L, S.lsel)}
       <h3>Roles</h3>${rolesHTML(L, S.assign, "data-crole")}
       <div class="planbar"><button class="ghost" id="ccoach" type="button">Coach's pick</button><span class="od">Roles ${v > 0 ? "+" : ""}${f1(v)}</span></div></div>
@@ -1059,6 +1397,7 @@ function showInfo() {
   document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="pt">
     <h3 id="pt">Power-ups</h3><p>Each one works once per game, and you can stack them in the same round: Double pick with Prime gives you two picks with one upgraded to his best season; Trade first to open a spot. Prime goes to the next player you pick.</p>
     ${Object.values(PU).map(u => `<p><b>${u.name}</b>: ${u.help}</p>`).join("")}
+    ${ONLINE && ONLINE.view ? `<p><b>Online 1v1</b>: Double pick uses up your next turn, so both of you still finish with six. Trade only removes one of your own players (you get a turn to refill). <b>Block</b> (once per draft): when your opponent's spin lands on a great team, force them onto a new team; it costs them nothing. <b>Scout</b> (once per series, on the game plan screen): see your opponent's plan before a game.</p>` : ""}
     <p><b>Respins</b>: ${C.respins.team} team and ${C.respins.era} era respins for the whole draft, so save them for when you need them.</p>
     <button class="cta" data-act="close" type="button">Got it</button></div></div>`;
 }
@@ -1069,7 +1408,9 @@ document.body.addEventListener("click", e => {
   if (act === "close") { if (e.target === b || b.tagName === "BUTTON") document.getElementById("modal").innerHTML = ""; return; }
   if (act === "info") { showInfo(); return; }
   if (b.id === "settings" || b.id === "msettings") { showSettings(); return; }
-  if (b.id === "tomenu") { document.getElementById("modal").innerHTML = ""; atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
+  if (ONLINE && ONLINE.view && onlineClick(b, act)) return;
+  if (b.id === "goonline") { enterOnline(); return; }
+  if (b.id === "tomenu") { document.getElementById("modal").innerHTML = ""; leaveOnlineView(); atMenu = true; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "mcont") { atMenu = false; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.dataset.mode) {
     if (inProgress() && b.dataset.armed !== "1") {
@@ -1127,6 +1468,7 @@ document.body.addEventListener("click", e => {
     const k = b.dataset.lswap;
     if (!S.lsel || S.lsel === k) { S.lsel = S.lsel === k ? null : k; SFX.pop(); render(); return; }
     const a = S.lsel; S.lsel = null;
+    if (ONLINE && ONLINE.view) { swapPlayers(ONLINE.plan.ids, a, k, ONLINE.plan.assign); SFX.place(); buzz(15); planChanged(); return; }
     if (S.phase === "gauntlet") { swapPlayers(S.gt.ids, a, k, S.gt.plan && S.gt.plan.assign); S.gt.power = powerOf(gtLineup()); }
     else swapPlayers(S.ids, a, k, S.assign);
     SFX.place(); buzz(15); render(); return;
@@ -1135,8 +1477,8 @@ document.body.addEventListener("click", e => {
   if (b.id === "qplay") { finish(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "qcoach") { S.coachIt = true; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "quickbtn") { store("dd-quick", !load("dd-quick")); showSettings(); return; }
-  if (b.dataset.def) { S.gt.plan.def = b.dataset.def; SFX.pop(); render(); return; }
-  if (b.dataset.pace) { S.gt.plan.pace = b.dataset.pace; SFX.pop(); render(); return; }
+  if (b.dataset.def) { curPlan().def = b.dataset.def; SFX.pop(); planChanged(); return; }
+  if (b.dataset.pace) { curPlan().pace = b.dataset.pace; SFX.pop(); planChanged(); return; }
   if (b.id === "coachpick") { const o = oppById(S.gt.opp); S.gt.plan = DD.coachPlan(gtLineup(), o.L, null); SFX.ding(); render(); return; }
   if (b.id === "ccoach") { S.assign = DD.coachRoles(lineup()); SFX.ding(); render(); return; }
   if (b.id === "playseason") { finish(); render(); window.scrollTo({ top: 0 }); return; }
@@ -1215,9 +1557,10 @@ function setRole(assign, k, v) {
 }
 document.addEventListener("change", e => {
   const d = e.target.dataset || {};
-  if (d.arole) { setRole(S.gt.plan.assign, d.arole, e.target.value); SFX.pop(); render(); return; }
+  if (d.arole) { setRole(curPlan().assign, d.arole, e.target.value); SFX.pop(); planChanged(); return; }
   if (d.crole) { setRole(S.assign, d.crole, e.target.value); SFX.pop(); render(); return; }
-  if (d.mt) { S.gt.plan.match = DD.putOn(S.gt.plan.match, e.target.value, d.mt); SFX.pop(); render(); return; }   // row = their player, value = your defender
+  if (d.mt) { curPlan().match = DD.putOn(curPlan().match, e.target.value, d.mt); SFX.pop(); planChanged(); return; }
+  if (d.oname != null && "oname" in d) { store("dd-name", e.target.value.trim().slice(0, 16)); return; }   // row = their player, value = your defender
   if (!d.name) return;
   const list = hofList(), x = list.find(q => q.id === +e.target.dataset.name);
   if (x) { x.name = e.target.value.trim().slice(0, 40); hofSave(list); toast("Name saved");
@@ -1234,10 +1577,11 @@ function start(data) {
   if (S.phase === "roles" && !S.assign) S.assign = DD.coachRoles(lineup());
   if (S.gt && S.gt.opp && S.gt.plan && !S.gt.plan.match) { const o = oppById(S.gt.opp); if (o) { S.gt.plan = DD.coachPlan(gtLineup(), o.L, S.gt.plan); S.gt.oplan = DD.coachPlan(o.L, gtLineup()); } }
   S.lsel = null;
+  onlineBoot();
   render();
 }
-setInterval(() => S && store("dd-state", S), 2000);
-window.addEventListener("pagehide", () => store("dd-state", S));
+setInterval(() => { const st = ONLINE && ONLINE.view ? ONLINE.solo : S; if (st) store("dd-state", st); }, 2000);
+window.addEventListener("pagehide", () => store("dd-state", ONLINE && ONLINE.view ? ONLINE.solo : S));
 window.addEventListener("resize", () => { if (!spinning) placeStrips(); });
 window.claude?.hot?.snapshot?.(() => ({ S }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

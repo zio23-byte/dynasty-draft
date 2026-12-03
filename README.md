@@ -38,3 +38,24 @@ It opens full screen with its own icon and keeps working offline after the first
 - After changing files, bump `VERSION` in `sw.js` so installed copies pick up the update.
 
 Roles (alpha scorer, playmaker, shooter, rim protector, stopper, rebounder) are worked out from each stint's usage, assist, rebound, block and steal rates and three-point shooting. This is an unofficial fan project, not affiliated with the NBA or the 82-0 game.
+
+## Online 1v1
+
+Play a friend: **Online 1v1** on the main menu, enter your name, **Create a game**, then share the link or the 4-digit code. Your friend opens the link (or types the code under *Join game*).
+
+- **Draft:** snake order (A, B, B, A, A, B…), 12 picks, a spin for every pick. You get **10 seconds once the reels stop**, and the clock resets on every respin. Run out of time and you get the best player available, put in his best spot. A player drafted by one side is gone for the other.
+- **Power-ups:** Double pick (uses up your next turn), Trade (your own players only), Prime, plus **Block** (once per draft: force your opponent's spin onto a new team).
+- **Series:** best of seven. Before every game you both set a secret game plan: **45 seconds before game 1, 20 seconds between games**. Plans are revealed when the game is played. **Scout** (once per series) shows your opponent's plan. The second picker gets home court.
+- If a phone drops out, the game keeps going on the clock, and reopening the app puts you back in.
+
+### Switching it on (Firebase, free)
+1. console.firebase.google.com → **Create a project** (Analytics off).
+2. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable**.
+3. **Build → Realtime Database → Create database** (Singapore), locked mode. **Rules** tab:
+```
+{ "rules": { "rooms": { "$code": { ".read": "auth != null", ".write": "auth != null", ".validate": "$code.matches(/^[A-Z0-9]{4,6}$/)" } } } }
+```
+4. Project settings → Your apps → **Web `</>`** → register → copy the `firebaseConfig` values into `firebase-config.js` as `window.FIREBASE_CONFIG = { ... };`.
+
+To test without Firebase, open two tabs of the same browser with `?net=local` added to the address.
+
