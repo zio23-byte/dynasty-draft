@@ -89,7 +89,7 @@
     R.players = R.players || {}; R.L = R.L || {}; R.L.a = R.L.a || {}; R.L.b = R.L.b || {};
     R.re = R.re || { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } };
     R.pu = R.pu || {}; for (const w of ["a", "b"]) R.pu[w] = Object.assign({ double: 0, trade: 0, prime: 0, block: 0 }, R.pu[w] || {});
-    R.seq = R.seq || []; R.log = R.log || []; R.cfg = Object.assign({ coach: true }, R.cfg || {});
+    R.seq = R.seq || []; R.log = R.log || []; R.cfg = Object.assign({ coach: true }, R.cfg || {}); R.tally = Object.assign({ a: 0, b: 0 }, R.tally || {});
     if (R.series) {
       const z = R.series; z.st = z.st || {}; z.st.games = z.st.games || []; z.st.events = z.st.events || [];
       z.st.w = z.st.w || 0; z.st.l = z.st.l || 0; z.st.myPress = z.st.myPress || 0; z.st.opPress = z.st.opPress || 0;
@@ -176,18 +176,21 @@
       };
     },
     // Double pick: two picks from this spin; your next turn is used up so both finish with six
-    double(DD, P, who) {
+    double(DD, P, who, now) {
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || R.pu[who].double || R.turn.left !== 1) return undefined;
         if (DD.open(lineupOf(P, R.L[who])).length < 2) return undefined;
         const i = R.seq.indexOf(who, 1); if (i < 0) return undefined;
-        R.seq.splice(i, 1); R.pu[who].double = 1; R.turn.left = 2; R.turn.dbl = 1; return R;
+        R.seq.splice(i, 1); R.pu[who].double = 1; R.turn.left = 2; R.turn.dbl = 1;
+        if (R.turn.spin && now) R.turn.deadline = now + T.pick;     // a fresh 10 seconds for the two picks
+        return R;
       };
     },
-    trade(P, who, slot) {
+    trade(P, who, slot, now) {
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || R.pu[who].trade || R.L[who][slot] == null) return undefined;
         const p = P[R.L[who][slot]]; delete R.L[who][slot]; R.pu[who].trade = 1; R.seq.push(who);   // one extra turn to refill
+        if (R.turn.spin && now) R.turn.deadline = now + T.pick;     // fresh clock after clearing the spot
         say(R, `${R.players[who].name} traded ${p ? p.name : "a player"}`); return R;
       };
     },
@@ -287,7 +290,7 @@
         const r = DD.rng(mixSeed(R.code + "#" + (R.round || 1) + "#" + gameNo)); r(); r(); r();
         DD.playDuel(z.st, A, B, r);
         z.gameNo++; z.revealUntil = now + T.reveal; z.seen = { a: 0, b: 0 }; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
-        if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
+        if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; R.tally[R.winner]++; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
         else z.deadline = z.revealUntil + (coach ? T.plan : 0);   // the result is shown first, then 20 s to adjust
         return R;
       };
@@ -296,7 +299,15 @@
       return R => {
         R = norm(R); if (!R || R.phase !== "done") return undefined;
         R.phase = "lobby"; R.L = { a: {}, b: {} }; R.re = { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } }; R.pu = {};
-        R.seq = []; delete R.series; delete R.turn; delete R.winner; R.round = (R.round || 1) + 1; say(R, "Rematch! Waiting for the host to start."); return R;
+        R.seq = []; delete R.series; delete R.turn; delete R.winner; delete R.resigned; R.round = (R.round || 1) + 1; say(R, "Rematch! Waiting for the host to start."); return R;
+      };
+    },
+    // Resign: the other side wins on the spot (draft or series)
+    resign(who) {
+      return R => {
+        R = norm(R); if (!R || !(R.phase === "draft" || R.phase === "series")) return undefined;
+        R.phase = "done"; R.winner = other(who); R.resigned = who; R.tally[R.winner]++;
+        say(R, `${R.players[who].name} resigned. ${R.players[R.winner].name} wins.`); return R;
       };
     },
     leave(who) { return R => { R = norm(R); if (!R || R.phase === "done" || R.phase === "left") return undefined; R.phase = "left"; R.leaver = who; return R; }; }

@@ -46,7 +46,10 @@ Play a friend: **Online 1v1** on the main menu, enter your name, **Create a game
 - **Draft:** snake order (A, B, B, A, A, B…), 12 picks, a spin for every pick. You get **10 seconds once the reels stop**, and the clock resets on every respin. Run out of time and you get the best player available, put in his best spot. A player drafted by one side is gone for the other.
 - **Power-ups:** Double pick (uses up your next turn), Trade (your own players only), Prime, plus **Block** (once per draft: force your opponent's spin onto a new team).
 - **Series:** best of seven. After every game a result screen shows the score, the series and who starred for 10 seconds; tap OK to skip it, and once you both have, the next phase starts early. Before every game you both set a secret game plan: **45 seconds before game 1, 20 seconds between games, plus 5 seconds of extra time to lock in**. The host can turn **coaching off** in the lobby, so both teams just play on Coach's pick, game after game. Plans are revealed when the game is played. **Scout** (once per series) shows your opponent's plan. The second picker gets home court.
-- If a phone drops out, the game keeps going on the clock, and reopening the app puts you back in.
+- If a phone drops out, the game keeps going on the clock, and reopening the app puts you back in. Either player can **Resign** (tap twice) during the draft or the series; the other wins.
+- **Session scoreboard:** rematches in the same room keep a running tally of series won by each player.
+- **Series stats:** at the end of a series, tap *Series stats* for both teams' per-game averages, the series MVP, the X-factor (who beat his usual scoring by the most), the best single game, and why the winner won.
+- During your opponent's turn you stay on your own court (rearrange your lineup); tap *See their options* to view their list and use Block.
 
 ### Switching it on (Firebase, free)
 1. console.firebase.google.com → **Create a project** (Analytics off).
