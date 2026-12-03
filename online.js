@@ -56,7 +56,7 @@
       async txn(c, fn) {
         // Firebase may call fn first with a cached (possibly empty) copy and again with the server's; fn is pure, so that's fine
         // A null first call can just mean "not cached yet": answering null makes Firebase retry with the real room
-        const res = await db.ref("rooms/" + c).transaction(cur => { const nx = fn(cur); if (nx === undefined) return cur === null ? null : undefined; return clean(nx); }, undefined, false);
+        const res = await db.ref("rooms/" + c).transaction(cur => { const nx = fn(cur); if (nx === undefined) return cur === null ? null : undefined; return clean(nx); }, undefined, true);      // true: show the change on this phone at once, confirm in the background
         return { ok: res.committed, room: res.snapshot.val() };
       },
       watch(c, f) { const ref = db.ref("rooms/" + c), h = s => f(s.val()); ref.on("value", h); return () => ref.off("value", h); }
@@ -75,7 +75,7 @@
   };
 
   /* ---------------- rules ---------------- */
-  const T = { spinWait: 15000, anim: 2600, reAnim: 1800, pick: 10000, firstPlan: 45000, plan: 20000, grace: 1500, stale: 4000 };
+  const T = { spinWait: 15000, anim: 2600, reAnim: 1800, pick: 10000, firstPlan: 45000, plan: 20000, grace: 5000, stale: 4000, reveal: 7000, tip: 3500 };
   if (typeof location !== "undefined" && /[?&]fast=1/.test(location.search)) for (const k in T) T[k] = Math.round(T[k] / 5);   // test mode only
   const SLOTS = ["PG", "SG", "SF", "PF", "C", "6TH"];
   const other = w => (w === "a" ? "b" : "a");
@@ -89,7 +89,7 @@
     R.players = R.players || {}; R.L = R.L || {}; R.L.a = R.L.a || {}; R.L.b = R.L.b || {};
     R.re = R.re || { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } };
     R.pu = R.pu || {}; for (const w of ["a", "b"]) R.pu[w] = Object.assign({ double: 0, trade: 0, prime: 0, block: 0 }, R.pu[w] || {});
-    R.seq = R.seq || []; R.log = R.log || [];
+    R.seq = R.seq || []; R.log = R.log || []; R.cfg = Object.assign({ coach: true }, R.cfg || {});
     if (R.series) {
       const z = R.series; z.st = z.st || {}; z.st.games = z.st.games || []; z.st.events = z.st.events || [];
       z.st.w = z.st.w || 0; z.st.l = z.st.l || 0; z.st.myPress = z.st.myPress || 0; z.st.opPress = z.st.opPress || 0;
@@ -101,7 +101,12 @@
   const lineupOf = (P, ids) => { const L = {}; for (const s of SLOTS) if (ids && ids[s] != null && P[ids[s]]) L[s] = P[ids[s]]; return L; };
   const takenPids = (P, R) => { const t = new Set(); for (const w of ["a", "b"]) for (const s in R.L[w]) { const p = P[R.L[w][s]]; if (p) t.add(p.pid); } return t; };
   // Players still available to draft (nobody can take a player already on either team)
-  function avail(P, R) { const t = takenPids(P, R); return P.filter(p => !p.isPrime && !t.has(p.pid)); }
+  let AV = { key: null, list: null };
+  function avail(P, R) {                                         // cached: the same list object keeps the engine's index warm
+    const t = takenPids(P, R), key = [...t].sort().join();
+    if (AV.key !== key || AV.n !== P.length) AV = { key, n: P.length, list: P.filter(p => !p.isPrime && !t.has(p.pid)) };
+    return AV.list;
+  }
   function spinFor(DD, P, R, who, rand) {
     const pool = avail(P, R), L = lineupOf(P, R.L[who]);
     for (let i = 0; i < 60; i++) { const s = DD.spin(pool, L, rand); if (s && DD.pool(pool, L, s.team, s.era).length) return s; }
@@ -118,7 +123,7 @@
     create(code, uid, name) {
       // a code can be reused once its old game has finished or gone stale (6 hours)
       return R => R && !(R.phase === "done" || R.phase === "left" || Date.now() - (R.at || 0) > 6 * 3600e3) ? undefined : { v: 1, code, at: Date.now(), phase: "lobby", players: { a: { uid, name } }, L: { a: {}, b: {} },
-        re: { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } }, pu: {}, seq: [], log: [] };
+        re: { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } }, pu: {}, seq: [], log: [], cfg: { coach: true } };
     },
     join(uid, name) {
       return R => {
@@ -129,6 +134,8 @@
         R.players.b = { uid, name }; say(R, `${name} joined`); return R;
       };
     },
+    // Host's choice in the lobby: coach every game, or let the teams play it out on Coach's pick
+    setCoach(on) { return R => { R = norm(R); if (!R || R.phase !== "lobby") return undefined; R.cfg.coach = !!on; return R; }; },
     start(now, rand) {
       return R => {
         R = norm(R); if (!R || R.phase !== "lobby" || !R.players.b) return undefined;
@@ -233,9 +240,11 @@
       const pa = DD.coachPlan(La, Lb), pb = DD.coachPlan(Lb, La);
       pa.ids = { ...R.L.a }; pb.ids = { ...R.L.b };
       const home = other(R.first);                                 // the second picker gets home court
-      R.series = { gameNo: 0, plans: { a: pa, b: pb }, ready: { a: 0, b: 0 }, scout: { a: 0, b: 0 }, home, deadline: now + T.firstPlan,
+      const coach = R.cfg.coach !== false;
+      R.series = { gameNo: 0, plans: { a: pa, b: pb }, ready: coach ? { a: 0, b: 0 } : { a: 1, b: 1 }, scout: { a: 0, b: 0 }, home,
+        deadline: now + (coach ? T.firstPlan : T.tip), revealUntil: 0,
         st: { games: [], w: 0, l: 0, home: home === "a", myPress: 0, opPress: 0, events: [] } };
-      say(R, "Draft complete. Set your game plan for game 1.");
+      say(R, coach ? "Draft complete. Set your game plan for game 1." : "Draft complete. Tip-off!");
       return R;
     },
     submit(who, plan, ready) {
@@ -252,14 +261,16 @@
       return R => {
         R = norm(R); if (!R || R.phase !== "series") return undefined;
         const z = R.series; if (z.gameNo !== gameNo) return undefined;
-        if (!(z.ready.a && z.ready.b) && now < z.deadline + T.grace) return undefined;
+        const coach = R.cfg.coach !== false;
+        if (now < (z.revealUntil || 0)) return undefined;                                   // still showing the last result
+        if (!(coach && z.ready.a && z.ready.b) && now < z.deadline + (coach ? T.grace : 0)) return undefined;   // 5 s extra to lock in
         const La = ONL.sideLineup(P, R, "a"), Lb = ONL.sideLineup(P, R, "b");
         const A = { L: La, base: ONL.power(DD, La), plan: z.plans.a }, B = { L: Lb, base: ONL.power(DD, Lb), plan: z.plans.b };
         const seed = [...(R.code + "#" + gameNo)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
         DD.playDuel(z.st, A, B, DD.rng(seed));
-        z.gameNo++; z.ready = { a: 0, b: 0 };
+        z.gameNo++; z.revealUntil = now + T.reveal; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
         if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
-        else z.deadline = now + T.plan + 2500;                     // 20 s to adjust, plus a moment to read the result
+        else z.deadline = z.revealUntil + (coach ? T.plan : 0);   // the result is shown first, then 20 s to adjust
         return R;
       };
     },
