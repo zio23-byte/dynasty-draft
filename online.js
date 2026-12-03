@@ -116,6 +116,12 @@
     const pool = avail(P, R), L = lineupOf(P, R.L[who]), cur = R.turn.spin;
     return kind === "team" ? DD.respinTeam(pool, L, cur, rand) : DD.respinEra(pool, L, cur, rand);
   }
+  function mixSeed(str) {                                       // FNV-1a hash + avalanche: similar strings, unrelated seeds
+    let h = 2166136261;
+    for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return (h >>> 0) % 2147483646 + 1;
+  }
   const say = (R, t) => { R.log = [t].concat(R.log || []).slice(0, 8); };
 
   const ONL = {
@@ -276,8 +282,10 @@
         if (!(coach && z.ready.a && z.ready.b) && now < z.deadline + (coach ? T.grace : 0)) return undefined;   // 5 s extra to lock in
         const La = ONL.sideLineup(P, R, "a"), Lb = ONL.sideLineup(P, R, "b");
         const A = { L: La, base: ONL.power(DD, La), plan: z.plans.a }, B = { L: Lb, base: ONL.power(DD, Lb), plan: z.plans.b };
-        const seed = [...(R.code + "#" + gameNo)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-        DD.playDuel(z.st, A, B, DD.rng(seed));
+        // Each game needs its own unrelated random numbers. The engine's generator gives nearly the same first number
+        // for neighbouring seeds, so the seed is scrambled first (otherwise game 1's winner tends to sweep).
+        const r = DD.rng(mixSeed(R.code + "#" + (R.round || 1) + "#" + gameNo)); r(); r(); r();
+        DD.playDuel(z.st, A, B, r);
         z.gameNo++; z.revealUntil = now + T.reveal; z.seen = { a: 0, b: 0 }; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
         if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
         else z.deadline = z.revealUntil + (coach ? T.plan : 0);   // the result is shown first, then 20 s to adjust

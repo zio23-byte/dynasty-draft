@@ -696,6 +696,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
+const APP_VERSION = "v35";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -979,7 +980,7 @@ function onlineClick(b, act_) {
   if (id === "ocopy") { navigator.clipboard?.writeText(b.dataset.code).then(() => toast("Code copied"), () => toast(b.dataset.code)); return true; }
   if (id === "ostart") { act(ONL.start(now(), Math.random)); return true; }
   if (id === "ocfgon" || id === "ocfgoff") { if (me === "a") act(ONL.setCoach(id === "ocfgon")); SFX.pop(); return true; }
-  if (id === "rvok") { const v = revealState(ONLINE.room); if (v) { ONLINE.dismissed = v.key; act(ONL.dismiss(me, ONLINE.room.series.gameNo, now())); } SFX.pop(); syncReveal(); return true; }
+  if (id === "rvok") { const v = revealState(ONLINE.room); if (v) { ONLINE.dismissed = v.key; act(ONL.dismiss(me, ONLINE.room.series.gameNo, now())).then(onlineTick); } SFX.pop(); syncReveal(); return true; }
   if (id === "oseen") { ONLINE.seenFinal = ONLINE.room.code + ":" + (ONLINE.room.round || 1); SFX.pop(); render(); return true; }
   if (id === "oleave") {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to leave"; return true; }
@@ -987,7 +988,7 @@ function onlineClick(b, act_) {
   }
   if (id === "orematch") { act(ONL.rematch()); return true; }
   if (R.phase === "series") {
-    if (id === "olock") { ONLINE.locked = true; act(ONL.submit(me, JSON.parse(JSON.stringify(ONLINE.plan)), true)); SFX.ding(); buzz(15); return true; }
+    if (id === "olock") { ONLINE.locked = true; act(ONL.submit(me, JSON.parse(JSON.stringify(ONLINE.plan)), true)).then(onlineTick); SFX.ding(); buzz(15); return true; }
     if (id === "ocoach") { const oppL = ONL.sideLineup(P, R, ONL.other(me)), myL = ONL.lineupOf(P, ONLINE.plan.ids); const ids = ONLINE.plan.ids; ONLINE.plan = DD.coachPlan(myL, oppL); ONLINE.plan.ids = ids; SFX.ding(); planChanged(); return true; }
     if (id === "oscout") { act(ONL.scout(me)); SFX.power("prime"); return true; }
     return false;
@@ -1143,7 +1144,8 @@ function showHof() {
       ${e.roles && e.roles.length ? `<p class="hint">Roles: ${e.roles.map(([rn, pn]) => `${esc(rn)} ${esc(last(pn))}`).join(" · ")}</p>` : ""}
       <ul class="chem">${e.notes.map(([v, l]) => `<li><b class="${v > 0 ? "pos-v" : v < 0 ? "neg-v" : ""}">${v > 0 ? "+" : ""}${v}</b><span>${esc(l)}</span></li>`).join("")}</ul>
     </details>`).join("")}</div>
-    <button class="cta" data-act="close" type="button" style="margin-top:14px">Done</button></div></div>`;
+    <button class="cta" data-act="close" type="button" style="margin-top:14px">Done</button>
+    <p class="hint" style="text-align:center;margin-top:10px">Version ${APP_VERSION}. For online games, both phones should show the same version.</p></div></div>`;
 }
 
 /* ---------- The Gauntlet: five best-of-seven series against all-time teams ---------- */
