@@ -117,6 +117,13 @@ ci = rd("Player Career Info"); HOF = dict(zip(ci.player_id, ci.hof))
 LABEL = dict(zip(ci.player_id, ci.pos.fillna("")))
 LABEL_POS = {"G": ["PG", "SG"], "F": ["SF", "PF"], "C": ["C"], "G-F": ["SG", "SF"], "F-G": ["SG", "SF"],
              "F-C": ["PF", "C"], "C-F": ["PF", "C"]}
+# Career position(s): the listed position with the most career minutes, plus a second one at 40%+ (Duncan PF/C).
+# Every card of a player includes these, so every KD can play SF and every KG can play PF.
+_cp = df.assign(p1=df.pos.str.split("-").str[0]).groupby(["player_id", "p1"]).mp.sum().reset_index()
+_cp["sh"] = _cp.mp / _cp.groupby("player_id").mp.transform("sum")
+CAREER = {}
+for _pid, _g in _cp.sort_values("mp", ascending=False).groupby("player_id"):
+    CAREER[_pid] = [r.p1 for i, r in enumerate(_g.itertuples()) if (i == 0 or r.sh >= 0.4) and r.p1 in ("PG", "SG", "SF", "PF", "C")]
 RINGS = df[df.ring].groupby(["player_id", "fr", "era"]).season.nunique().to_dict()
 names = df.groupby("player_id").player.first().to_dict()
 ids_by_name = {}
@@ -176,22 +183,21 @@ def make_row(pid, fr, era, g):
     pos = [p for p in posm.index if posm[p] >= 0.2 * MP and p in order] or [posm.index[0]]
     # Positions come from data first:
     #  - every position he was listed at for 20%+ of the stint's minutes (Basketball-Reference, one per season)
-    #  - 1996-97 on: every position he actually played 10%+ of his minutes at (play-by-play estimates)
+    #  - 1996-97 on: every position he played 25%+ of his minutes at (play-by-play estimates; lower bars pick up
+    #    'tallest man on the floor' minutes, e.g. KD as a C)
     #  - before that, when no play-by-play exists: his career position label (G, F, C, G-F, F-C)
+    #  - always his career position(s); one position is fine (Russell, Shaq, Jokic are C only)
     pos = set(pos)
     pb = g[g.pg_percent.notna()]
     if pb.mp.sum() >= 0.3 * MP:
         for col, pz in zip(["pg_percent", "sg_percent", "sf_percent", "pf_percent", "c_percent"], order):
-            if (pb[col] * pb.mp).sum() / pb.mp.sum() >= 10: pos.add(pz)
+            if (pb[col] * pb.mp).sum() / pb.mp.sum() >= 25: pos.add(pz)
     else:
         pos.update(LABEL_POS.get(LABEL.get(pid, ""), []))
+    pos.update(CAREER.get(pid, []))
     pos = sorted(pos, key=order.index)
     lo, hi = order.index(pos[0]), order.index(pos[-1])
     prim = order.index(posm.index[0]) if posm.index[0] in order else lo
-    if lo == hi:                                 # data shows only one spot: add his natural partner by his stats
-        reb_, ast_ = out["atrb"], out["aast"]
-        lo, hi = {0: (0, 1), 1: (1, 2), 2: (2, 3) if reb_ >= 6.5 else (1, 2),
-                  3: (2, 3) if ast_ >= 3 else (3, 4), 4: (3, 4)}[lo]
     pos = order[lo:hi + 1]                       # a continuous range (PG/SF -> PG/SG/SF)
     while len(pos) > 4:                          # drop whichever end is farthest from his main position
         pos = pos[1:] if prim - order.index(pos[0]) > order.index(pos[-1]) - prim else pos[:-1]

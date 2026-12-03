@@ -234,7 +234,9 @@
         const L = lineupOf(P, R.L[who]), open = DD.open(L);
         const best = DD.pool(avail(P, R), L, R.turn.spin.team, R.turn.spin.era).sort((x, y) => y.ovr - x.ovr)[0];
         if (!best) { R.turn.spin = null; R.turn.deadline = now + T.spinWait; return R; }
-        const slot = open.filter(s => s !== "6TH").find(s => DD.fits(best, s)) || (open.includes("6TH") ? "6TH" : open.find(s => DD.fits(best, s)));
+        // his own position if one is open, else wherever he's worth most after the out-of-position cost
+        const slot = open.filter(s => s !== "6TH").find(s => DD.native(best, s))
+          || open.map(s => [s, s === "6TH" ? 0.4 * best.ovr : best.ovr + DD.slotCost(best, s).v]).sort((x, y) => y[1] - x[1])[0][0];
         R.L[who][slot] = best.id; R.turn.left--; say(R, `${R.players[who].name} ran out of time: ${best.name}`);
         return ONL._after(DD, P, R, who, now);
       };

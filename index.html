@@ -79,6 +79,10 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .jer .tm{font:600 12px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
 .jer.ok svg{animation:pulse 1s ease-in-out infinite;filter:drop-shadow(0 0 10px var(--orange))}
 .jer.ok .lb{color:var(--orange2)}
+.jer.oop svg{animation:none;filter:none;opacity:.8}.jer.oop .lb{color:var(--mute)}
+.jer .cost{position:absolute;top:-4px;right:6%;z-index:1;font:800 12px/1 "Barlow Condensed",sans-serif;padding:3px 5px;border-radius:6px;background:#0b0f15;border:1px solid var(--line)}
+.jer .cost.neg{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 50%,transparent)}.jer .cost.pos{color:var(--win);border-color:color-mix(in srgb,var(--win) 50%,transparent)}
+.oopt{color:var(--loss)}
 .jer.tr svg{filter:drop-shadow(0 0 10px var(--loss))}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.jer.ok svg{animation:none}}
@@ -517,14 +521,20 @@ let atMenu = true;   // the app opens on the main menu
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- pool shown in the sheet ---------- */
+// Best open spot for a player: his own position first, else wherever he's worth most after the out-of-position cost
+function bestSpot(p, open) {
+  const nat = open.filter(s => s !== "6TH" && DD.native(p, s));
+  if (nat.length) return nat[0];
+  return open.map(s => [s, s === "6TH" ? 0.4 * p.ovr : p.ovr + DD.slotCost(p, s).v]).sort((a, b) => b[1] - a[1])[0]?.[0];
+}
 function sheetRows() {
   const L = lineup(), open = DD.open(L);
   const taken = new Set(Object.values(L).map(p => p.pid).concat(S.oppTaken || []));
   let rows = P.filter(p => !p.isPrime && p.team === S.cur.team && p.era === S.cur.era && !taken.has(p.pid)).map(p => {
     let show = p, prime = false;
     if (S.prm) { const b = PRIME.get(p.pid); if (b && b.ovr > p.ovr + 0.05) { show = b; prime = true; } }
-    const fits = open.filter(s => DD.fits(show, s));
-    return { base: p, show, prime, ok: !S.watch && fits.length > 0 && (!S.prm || prime) };
+    const nat = open.some(s => DD.native(show, s));
+    return { base: p, show, prime, nat, ok: !S.watch && open.length > 0 && (!S.prm || prime) };
   });
   const q = S.q.trim().toLowerCase();
   if (q) rows = rows.filter(x => x.base.name.toLowerCase().includes(q));
@@ -557,7 +567,7 @@ function rowHTML(x) {
       <div class="adv"><span>Value <b>${f1(p.ovr)}</b></span><span>WS/48 <b>${p.ws48.toFixed(3).replace(/^0/, "")}</b></span><span>BPM <b>${p.bpmEst ? "~" : ""}${p.bpm >= 0 ? "+" : ""}${f1(p.bpm)}</b></span><span>Pace-adj ${STATS.map(([k]) => f1(p.adj[k])).join("/")}</span><span>${p.g} games${p.isPrime ? " in " + seasonLabel(p.season) : ""}</span></div>
       <div class="tags">${badges(p)}</div></div>` : "";
   return `<button class="row${sel ? " sel" : ""}${x.prime ? " prime" : ""}" type="button" data-id="${p.id}" data-prime="${x.prime ? 1 : 0}" ${x.ok ? "" : "disabled"}>
-    <div><div class="n">${esc(p.name)}</div><div class="p">${esc(p.pos.join(" • "))}${x.ok || S.watch ? "" : " · no open spot"}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
+    <div><div class="n">${esc(p.name)}</div><div class="p">${esc(p.pos.join(" • "))}${x.ok && !x.nat ? ` · <span class="oopt">out of position</span>` : ""}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
     <div class="st">${statCells(p)}</div>
     ${x.prime ? `<div class="crown">${ICON.crown}${esc(where(p))}</div>` : ""}${more}</button>`;
 }
@@ -574,13 +584,19 @@ function courtHTML() {
   const mv = S.move ? L[S.move] : null;
   const jer = s => {
     const p = L[s];
-    const ok = (sp && !p && DD.fits(sp, s)) || (mv && s !== S.move && DD.fits(mv, s) && (!p || DD.fits(p, S.move)));
+    const ok = (sp && !p) || (mv && s !== S.move);
+    // What it costs: the picked player at this spot, or the net change of a move/swap
+    const cost = !ok ? 0 : sp ? DD.slotCost(sp, s).v
+      : Math.round((DD.slotCost(mv, s).v + DD.slotCost(p, S.move).v - DD.slotCost(mv, S.move).v - DD.slotCost(p, s).v) * 10) / 10;
+    const own = p && !ok ? DD.slotCost(p, s).v : 0;       // a placed player who's out of position
+    const chip = ok && cost ? `<span class="cost ${cost < 0 ? "neg" : "pos"}">${cost > 0 ? "+" : "−"}${f1(Math.abs(cost))}</span>`
+      : own ? `<span class="cost neg">−${f1(Math.abs(own))}</span>` : "";
     const tr = S.mode === "trade" && p;
     const fill = p ? "#ff7a1a" : ok ? "#5b6676" : "#4a5361", edge = p ? "#ffc08a" : "#8c96a4";
     const label = s === "6TH" ? "6th" : s;
     const style = `style="left:${SPOTS[s][0]}%;top:${SPOTS[s][1]}%"`;
-    return `<button class="jer${ok ? " ok" : ""}${tr ? " tr" : ""}${s === "6TH" ? " six" : ""}${S.move === s ? " mv" : ""}" type="button" data-slot="${s}" ${style} aria-label="${label}${p ? ": " + esc(p.name) : ", empty"}">
-      ${ICON.jersey(fill, edge)}${p ? `<span class="nm">${esc(last(p.name))}</span><span class="tm">${esc(where(p))}</span>` : `<span class="lb">${label}</span>`}</button>`;
+    return `<button class="jer${ok ? " ok" : ""}${ok && cost < 0 ? " oop" : ""}${tr ? " tr" : ""}${s === "6TH" ? " six" : ""}${S.move === s ? " mv" : ""}" type="button" data-slot="${s}" ${style} aria-label="${label}${p ? ": " + esc(p.name) : ", empty"}">
+      ${chip}${ICON.jersey(fill, edge)}${p ? `<span class="nm">${esc(last(p.name))}</span><span class="tm">${esc(where(p))}</span>` : `<span class="lb">${label}</span>`}</button>`;
   };
   return `<div class="court">
     <svg class="lines" viewBox="0 0 400 344" preserveAspectRatio="none" aria-hidden="true">
@@ -637,7 +653,7 @@ function renderDraft() {
       ${bannerHTML()}
       ${courtHTML()}
       ${cur && S.showCourt ? `<p class="note" style="text-align:center"><button class="ghost" type="button" data-act="court">${S.watch ? `See ${esc(oppName())}'s options${S.pu.block ? "" : " · Block"}` : "Back to players"}</button></p>` : ""}
-      ${view === "detailed" && filled ? `<p class="note pnote">Power ${f1(R.power)} · stats ${f1(R.talent)} · pedigree +${f1(R.pedigree)} · chemistry ${R.chem >= 0 ? "+" : ""}${f1(R.chem)}</p>` : ""}
+      ${view === "detailed" && filled ? `<p class="note pnote">Power ${f1(R.power + DD.outOfPosition(L).v)}${DD.outOfPosition(L).v ? ` · out of position ${f1(DD.outOfPosition(L).v)}` : ""} · stats ${f1(R.talent)} · pedigree +${f1(R.pedigree)} · chemistry ${R.chem >= 0 ? "+" : ""}${f1(R.chem)}</p>` : ""}
       ${cur ? "" : S.watch ? `<p class="sub" style="text-align:center">Waiting for ${esc(oppName())} to spin…</p>` : `<button class="spinbig" id="spin" type="button">SPIN</button>`}
     </section>
     <section class="sheet" id="sheet">
@@ -663,6 +679,7 @@ function howHTML() {
   <p><b>Pedigree</b>: All-Star selections, All-NBA (1st, 2nd and 3rd team), All-Defense (1st and 2nd team), MVPs, Finals MVPs, DPOYs and rings earned during that run with that team, so 90s Dirk has none and 2010s Dirk has his ring and Finals MVP. Rings count fully for stars but only about 10% for role players.</p>
   <p><b>Chemistry</b>: it's about fit, not star count, and it was tested against every real NBA season since 1961. Playmaking, rim protection and rebounding are graded against real rosters: almost every real team has a decent passer and shot-blocker, so you're only penalised when your five are thinner than nearly any real team, and an elite one earns a modest bonus. Spacing comes from shooters. Perimeter defence is graded by defensive box plus/minus: stoppers earn a bonus, average guards and wings cost nothing. Your sixth man covers part of whatever the starters lack. Stars coexist when they can play off the ball: a lineup only clashes with several ball-dominant scorers who can't shoot. Glue guys (low usage, team much better with them on the floor), leaders (multiple-time All-Stars on 60%+ winning teams) and closers (Finals MVP or Clutch Player of the Year) help, and real teammates get a bonus only if they actually played together.</p>
   <p><b>Roles and coaching</b>: before a Classic season you assign roles (primary scorer, second option, floor general, defensive anchor, glue guy, sixth-man spark, leader). Fit is judged from each player's real profile; Coach's pick scores about zero, bad fits cost a few wins. These assignments never change the stat-based roles on player cards. You can also swap your lineup there, sixth man included; playing someone out of position is allowed but costs power, less if he has the skills that position needs. Each player can hold one offensive role, one defensive role and Leader. Floor general can sit on top of another offensive role: with primary scorer it's a heavy load unless he's great at both, with second option it's lighter, and with glue guy it's free (the Draymond role). Primary scorer, second option and glue guy never combine. In the Gauntlet you also pick a defence (man, zone, press or switch), who guards who (five matchups, position against position by default; they only apply in man or press) and a pace for each series, read from a scouting report. Every option helps against some teams and hurts against others, pressing tires you out after two straight games, and you can adjust after a loss while the opponent adjusts after theirs. Winning a series you started as the underdog earns a coaching win.</p>
+  <p><b>Out of position</b>: anyone can play anywhere, at a cost shown on the court before you place him: −1.5 / −3.5 / −6 / −8.5 for one to four spots over, up to 75% less if he has what the spot needs. Moving up needs size (rebounding, blocks, rim protection), moving down needs guard skills (passing, shooting, perimeter defence). Jokic at PG costs about −2, Steph at C −8.5. Every version of a player can play his career position (any KD at SF, any KG at PF).</p>
   <p><b>Season</b>: your power is played against 82 opponents, so the same team can finish a few games apart. Win 42 or more to make the playoffs.</p>
   <p>The sixth man counts at 40%. Each player is one run with one franchise in one decade (2,000+ minutes, less for a single lockout- or COVID-shortened season), with Basketball-Reference numbers from the Kaggle "NBA Stats (1947-present)" dataset, through 2025-26.</p></details>`;
 }
@@ -717,7 +734,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v40";                       // keep in step with sw.js
+const APP_VERSION = "v41";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1123,13 +1140,13 @@ function onlineClick(b, act_) {
     if (S.sel != null) {
       if (!mine) return true;
       if (L[slot]) { toast("That spot is taken."); return true; }
-      if (!DD.fits(P[S.sel], slot)) { SFX.buzz(); buzz(30, 2); toast(`${P[S.sel].name} can't play ${slot}.`); return true; }
-      const pid = S.sel; S.sel = null; S.selPrime = false; S.prm = false; SFX.place(); buzz(20, 2);
+      const pid = S.sel, oc = DD.slotCost(P[pid], slot).v; S.sel = null; S.selPrime = false; S.prm = false; SFX.place(); buzz(20, 2);
+      if (oc) toast(`${last(P[pid].name)} at ${slot}: −${f1(-oc)} out of position.`);
       act(ONL.place(DD, P, me, pid, slot, now())); return true;
     }
     if (S.move) {
       const from = S.move; S.move = null;
-      if (from !== slot) act(ONL.move(DD, P, me, from, slot)).then(ok => { if (!ok) { SFX.buzz(); toast("They can't swap: check positions."); } else SFX.place(); });
+      if (from !== slot) act(ONL.move(DD, P, me, from, slot)).then(ok => { if (!ok) { SFX.buzz(); toast("Couldn't move him."); } else SFX.place(); });
       render(); return true;
     }
     if (L[slot]) { S.move = slot; SFX.pop(); render(); return true; }
@@ -1145,7 +1162,7 @@ function onlineTick() {
     const t = R.turn, left = t.deadline - now;
     if (el && ONLINE.view) { el.textContent = Math.max(0, Math.ceil(left / 1000)); el.classList.toggle("low", left < 4000); }
     if (t.who === me && t.spin && S === ONLINE.ui && S.sel != null && left < 350 && left > 0 && !ONLINE.autoPlaced) {   // you'd picked someone: put him in his best spot
-      const p = P[S.sel], open = DD.open(lineup()), slot = open.filter(x => x !== "6TH").find(x => DD.fits(p, x)) || open.find(x => DD.fits(p, x));
+      const p = P[S.sel], slot = bestSpot(p, DD.open(lineup()));
       if (slot) { ONLINE.autoPlaced = true; const pid = S.sel; S.sel = null; act(ONL.place(DD, P, me, pid, slot, now)).then(() => { ONLINE.autoPlaced = false; }); }
     }
     const key = t.who + ":" + t.deadline;
@@ -1297,7 +1314,7 @@ function lineupHTML(L, sel) {
   const pen = {}; for (const n of DD.outOfPosition(L).notes) pen[n.slot] = n;
   return `<div class="lu6">${C.slots.map(s => { const p = L[s], oop = pen[s];
     return `<button type="button" data-lswap="${s}" class="${sel === s ? "on" : ""}" aria-pressed="${sel === s}"><span class="ps">${s === "6TH" ? "6th" : s}</span><span>${esc(p.name)}</span>${oop ? `<em>out of position ${f1(oop.v)}${/covers/.test(oop.label) ? ", skills help" : ""}</em>` : ""}</button>`; }).join("")}</div>
-    <p class="hint">${sel ? `Now tap who ${esc(last(L[sel].name))} swaps with.` : "Tap two players to swap them, including your sixth man. Out of position costs power, less if he has the skills for the spot (a great passer at PG, a rebounder and shot-blocker at C)."}</p>`;
+    <p class="hint">${sel ? `Now tap who ${esc(last(L[sel].name))} swaps with.` : "Tap two players to swap them, including your sixth man. Out of position costs power: more the further he moves, less if he has what the spot needs (size to move up, guard skills to move down). In man or press, have him guard someone his size to save half."}</p>`;
 }
 const gtTag = g => (g.champ ? "Gauntlet champions" : `cleared ${g.cleared} of 5, out in the ${RUNGS[g.cleared].toLowerCase()}`) + (g.coachWins ? ` · ${g.coachWins} coaching win${g.coachWins > 1 ? "s" : ""}` : "");
 function gtStart(ids, src, assign) {
@@ -1726,8 +1743,6 @@ document.body.addEventListener("click", e => {
       if (S.move) {
         const from = S.move, a = L[from], o = L[slot];
         if (slot === from) { S.move = null; SFX.unpop(); render(); return; }
-        if (!DD.fits(a, slot)) { SFX.buzz(); buzz(30, 2); toast(`${a.name} can't play ${slot === "6TH" ? "6th man" : slot}.`); return; }
-        if (o && !DD.fits(o, from)) { SFX.buzz(); buzz(30, 2); toast(`${o.name} can't play ${from === "6TH" ? "6th man" : from}, so they can't swap.`); return; }
         S.ids[slot] = a.id; if (o) S.ids[from] = o.id; else delete S.ids[from];
         S.move = null; SFX.place(); buzz(20, 2); toast(o ? `Swapped ${last(a.name)} and ${last(o.name)}.` : `${last(a.name)} moved to ${slot === "6TH" ? "6th man" : slot}.`); render(); return;
       }
@@ -1735,7 +1750,8 @@ document.body.addEventListener("click", e => {
       toast(S.cur ? "Pick a player from the list first." : "Spin first."); return;
     }
     if (L[slot]) { toast("That spot is taken."); return; }
-    if (!DD.fits(P[S.sel], slot)) { SFX.buzz(); buzz(30, 2); toast(`${P[S.sel].name} can't play ${slot}.`); return; }
+    const oc = DD.slotCost(P[S.sel], slot).v;
+    if (oc) toast(`${last(P[S.sel].name)} at ${slot}: −${f1(-oc)} out of position.`);
     SFX.place(); buzz(20, 2); place(slot); render(); window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); return;
   }
   if (b.dataset.filt) { S.filt = b.dataset.filt; render(); return; }

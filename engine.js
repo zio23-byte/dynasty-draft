@@ -355,28 +355,63 @@
   }
   const PROF = new WeakMap();
   const prof = L => { let p = PROF.get(L); if (!p) { p = profile(L); PROF.set(L, p); } return p; };
-  // Playing someone out of position (allowed in the game plan) costs power: one spot over a little, further a lot
-  // How well a player covers what a position asks for, 0-1: passing at PG, shooting and scoring at SG,
-  // two-way wing play at SF, rebounding and toughness at PF, rebounding and rim protection at C
-  function posSkill(p, s) {
-    const S = has(p, "S") ? 1 : 0, D = has(p, "D") ? 1 : 0;
-    switch (s) {
-      case "PG": return c01((p.adj.ast - 5) / 4 + (has(p, "P") ? 0.2 : 0));
-      case "SG": return c01(0.4 * S + (p.adj.pts - 14) / 16 + 0.2 * D);
-      case "SF": return c01(0.3 * Math.max(S, D) + (p.adj.pts - 14) / 16 + (p.adj.reb - 5) / 10);
-      case "PF": return c01((p.adj.reb - 7) / 5 + 0.3 * (has(p, "B") || has(p, "R") ? 1 : 0));
-      case "C": return c01(0.5 * (p.adj.reb - 9) / 4 + 0.5 * (p.adj.blk - 1) / 1.5 + 0.3 * (has(p, "R") ? 1 : 0));
+  // Anyone can play anywhere, at a cost. The cost grows with distance (1.5 / 3.5 / 6 / 8.5 for one to four spots over)
+  // and shrinks by up to 75% if he has what that spot asks for. Which skills count depends on the direction:
+  //  - moving UP to a bigger spot needs size: rebounding, blocks, rim protection (Steph at C has none of it)
+  //  - moving DOWN to a smaller spot needs guard skills: passing, shooting, scoring, perimeter defence (Jokic at PG)
+  const GAP_COST = [0, 1.5, 3.5, 6, 8.5];
+  const blkOf = p => (p.adj.blk == null ? (p.adj.reb >= 12 ? 2 : 0.8) : p.adj.blk);
+  function slotDir(p, s) {
+    const lo = Math.min(...p.pos.map(x => PIX[x])), hi = Math.max(...p.pos.map(x => PIX[x])), k = PIX[s];
+    return k > hi ? { dir: "up", gap: k - hi } : k < lo ? { dir: "down", gap: lo - k } : { dir: "", gap: 0 };
+  }
+  function posSkill(p, s, dir) {
+    if (!dir) dir = slotDir(p, s).dir;
+    const S = has(p, "S") ? 1 : 0, D = has(p, "D") ? 1 : 0, a = p.adj;
+    const bigSkill = has(p, "B") || has(p, "R") ? 1 : 0;
+    if (dir === "up") switch (s) {                      // size
+      case "SG": return c01(0.5 * S + (a.pts - 14) / 12 + 0.2 * D);
+      case "SF": return c01((a.reb - 4) / 3 + 0.25 * D);
+      case "PF": return c01((a.reb - 5.5) / 3.5 + 0.3 * bigSkill);
+      case "C": return c01(0.5 * (a.reb - 7.5) / 3 + 0.5 * (blkOf(p) - 0.8) / 1.2 + 0.3 * (has(p, "R") ? 1 : 0));
+    } else switch (s) {                                 // guard skills
+      case "PG": return c01((a.ast - 4.5) / 3.5 + (has(p, "P") ? 0.2 : 0));
+      case "SG": return c01(0.4 * S + (a.pts - 14) / 16 + 0.2 * D + (a.ast - 3) / 6);
+      case "SF": return c01(0.5 * Math.max(S, D) + (a.ast - 2) / 8 + 0.25 * c01((a.pts - 16) / 10));
+      case "PF": return c01(0.3 * S + (a.pts - 12) / 16 + (a.ast - 2) / 6 + (a.reb - 8) / 8);
     }
     return 0;
   }
-  // Out of position costs 1.5 (one spot over) or 3.5 (further), reduced by up to 75% if he has that position's skills
+  // Cost of putting p at slot s (0 if it's one of his positions or the 6th man spot)
+  function slotCost(p, s) {
+    if (!p || s === "6TH" || p.pos.includes(s)) return { v: 0, gap: 0, sk: 1, dir: "" };
+    const { dir, gap } = slotDir(p, s), sk = posSkill(p, s, dir);
+    return { v: -Math.round(GAP_COST[gap] * (1 - 0.75 * sk) * 10) / 10, gap, sk, dir };
+  }
+  const COVERS = { up: { SG: "scoring", SF: "size", PF: "rebounding", C: "size and rim protection" },
+                   down: { PG: "passing", SG: "shooting", SF: "skill on the wing", PF: "touch and passing" } };
+  // Half of each cost is offence, half defence. In the game plan the defensive half can change (see planEffect).
   function outOfPosition(L) {
     const notes = []; let v = 0;
-    for (const s of S5) { const p = L[s]; if (!p || p.pos.includes(s)) continue;
-      const gap = Math.min(...p.pos.map(x => Math.abs(PIX[x] - PIX[s]))), sk = posSkill(p, s);
-      const x = -Math.round((gap >= 2 ? 3.5 : 1.5) * (1 - 0.75 * sk) * 10) / 10;
-      v += x; notes.push({ v: x, slot: s, label: `${lastName(p)} out of position at ${s}${sk >= 0.5 ? ` (his ${{ PG: "passing", SG: "shooting", SF: "two-way game", PF: "rebounding", C: "size and rim protection" }[s]} covers some of it)` : ""}` }); }
+    for (const s of S5) { const p = L[s], c = slotCost(p, s); if (!c.v) continue;
+      v += c.v; notes.push({ v: c.v, def: c.v / 2, slot: s, gap: c.gap,
+        label: `${lastName(p)} out of position at ${s}${c.sk >= 0.5 ? ` (his ${COVERS[c.dir][s]} covers some of it)` : ""}` }); }
     return { v: Math.round(v * 10) / 10, notes };
+  }
+  // Defensive half of the out-of-position cost under a game plan, relative to what's already counted in power:
+  //  man/press: refunded if you have him guard someone his size (half refunded one spot off)
+  //  zone: the spot is the area he covers, so it stays; switch: mismatches get hunted, so it grows by half
+  function oopDefence(L, plan, oppL) {
+    let v = 0;
+    for (const n of outOfPosition(L).notes) {
+      if (plan.def === "switch") v += 0.5 * n.def;
+      else if ((plan.def === "man" || plan.def === "press") && plan.match) {
+        const t = plan.match[n.slot], T = oppL[t]; if (!T) continue;
+        const p = L[n.slot], g = Math.min(...p.pos.map(x => Math.abs(PIX[x] - PIX[t])));
+        v -= n.def * (g === 0 ? 1 : g === 1 ? 0.5 : 0);
+      }
+    }
+    return Math.round(v * 10) / 10;
   }
   function posGap(a, b) { let m = 9; for (const x of a.pos) for (const y of b.pos) m = Math.min(m, Math.abs(PIX[x] - PIX[y])); return m; }
   // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
@@ -386,7 +421,7 @@
     let sc = 0;
     if (plan.def === "zone") sc = 0.6 + cl(0.6 * me.hide, 0, 1.8) - 1.7 * (op.shooters - 1.5) - (op.rebound ? 0.8 : 0);
     else if (plan.def === "press") sc = 1.0 * me.stoppers + 3 * (me.steal - 1.15) - 0.6 * (op.handle - 6) - 0.8 - 1.1 * Math.max(0, press - 2);
-    else if (plan.def === "switch") sc = 3 * (me.vers - 1.75) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
+    else if (plan.def === "switch") sc = 3 * (me.vers - 1.4) - 0.6 * Math.max(0, (op.post - 19) / 4) - (op.top.adj.pts >= 27 ? 0.6 : 0);
     parts.scheme = cl(sc, -5, 4);
     // Five matchups (man and press only; a zone or a switching defence has no fixed assignments)
     let mu = 0;
@@ -401,7 +436,8 @@
     parts.match = cl(mu, -3, 2.5);
     parts.pace = cl(plan.pace === "push" ? 0.35 * (me.trans - op.trans) : 0.4 * (me.halfc - op.halfc), -2, 2);
     parts.roles = roleEffect(myL, plan.assign).v;
-    const v = cl(COACH * (parts.scheme + parts.match + parts.pace) + parts.roles, -8, 8);
+    parts.oop = oopDefence(myL, plan, oppL);
+    const v = cl(COACH * (parts.scheme + parts.match + parts.pace) + parts.roles, -8, 8) + parts.oop;
     return { v, parts };
   }
   const defaultMatch = () => { const m = {}; for (const s of S5) m[s] = s; return m; };     // your PG guards their PG, and so on
@@ -416,6 +452,9 @@
     const target = S5.find(s => oppL[s] === op.top);
     const plan = { assign: prev && prev.assign ? { ...prev.assign } : coachRoles(L), def: prev ? prev.def : "man", match: null, pace: "half" };
     plan.match = defaultMatch(L, oppL);
+    // Out-of-position players guard someone their own size when possible (Jokic runs point but guards their centre)
+    for (const s of S5) { const p = L[s]; if (!p || p.pos.includes(s)) continue;
+      const t = S5.find(x => p.pos.includes(x) && oppL[x]); if (t) plan.match = putOn(plan.match, s, t); }
     const T = oppL[target], fitsSize = s => !T || posGap(L[s], T) <= 1;
     const cands = S5.filter(s => L[s] && fitsSize(s)), pool = cands.length ? cands : S5.filter(s => L[s]);
     plan.match = putOn(plan.match, pool.reduce((a, s) => (dsc(L[s]) > dsc(L[a]) ? s : a), pool[0]), target);
@@ -492,6 +531,13 @@
       if (eo.parts.scheme >= 1) cand.push([eo.parts.scheme, `Their ${SCHEMES[op.plan.def].toLowerCase()} gave you problems.`]);
       if (oHot >= 1.3) cand.push([oHot, `${lastName({ name: theirs.name })} scored ${theirs.pts}.${me.plan.def === "zone" && op.L && Object.values(op.L).some(p => p.name === theirs.name && has(p, "S")) ? " The zone left him open." : ""}`]);
       if (em.parts.pace <= -0.8) cand.push([-em.parts.pace, me.plan.pace === "push" ? "Running with them played into their hands." : "The slow half-court game suited them."]);
+      const worst = outOfPosition(me.L).notes.sort((a, b) => a.v - b.v)[0];
+      if (worst && worst.v <= -2.5) {
+        const p = me.L[worst.slot], t = me.plan.match && me.plan.match[worst.slot];
+        const hidden = (me.plan.def === "man" || me.plan.def === "press") && t && p.pos.includes(t);
+        if (!hidden) cand.push([1.2 - worst.v / 6, me.plan.def === "switch" ? `They hunted ${lastName(p)} on every switch.`
+          : me.plan.def === "zone" ? `${lastName(p)} couldn't hold up at ${worst.slot} in the zone.` : `${lastName(p)} was out of his depth at ${worst.slot}.`]);
+      }
       cand.push([0.5, game.them - game.us <= 4 ? "Lost a close one." : `${lastName({ name: theirs.name })} led them with ${theirs.pts}.`]);
     }
     cand.sort((a, b) => b[0] - a[0]);
@@ -583,7 +629,8 @@
 
   // ----- Draft spins -----
   function open(lineup) { return CONFIG.slots.filter(s => !lineup[s]); }
-  function fits(p, slot) { return slot === "6TH" || p.pos.includes(slot); }
+  function native(p, slot) { return slot === "6TH" || p.pos.includes(slot); }   // one of his positions
+  function fits() { return true; }                                                // anyone can go anywhere (at a cost)
   const IDX = new WeakMap();   // team|era -> players, built once per player list
   function index(players) {
     let m = IDX.get(players);
@@ -612,6 +659,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, canHold, playDuel, outOfPosition, posSkill, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, canHold, playDuel, outOfPosition, posSkill, slotCost, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);
