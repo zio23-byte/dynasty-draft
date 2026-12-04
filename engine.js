@@ -29,7 +29,7 @@
       const pos = [...posShow].sort((a, b) => POS_ORDER.indexOf(a) - POS_ORDER.indexOf(b));   // PG-C order
       const big = pos.includes("C") || pos.includes("PF");
       const pf = r[29] || 1;
-      const est = r[7] == null || r[8] == null;
+      const est = r[33] != null ? !!r[33] : (r[7] == null || r[8] == null);   // pre-1973-74 estimates
       const p = {
         id: i, pid: r[30] || r[0], name: r[0], team: r[1], era: r[2], pos, posShow, main: posShow[0],
         pts: r[4], reb: r[5], ast: r[6],
@@ -38,7 +38,7 @@
                stl: r[12] == null ? 1.0 * pf : r[12], blk: r[13] == null ? (big ? 1.2 : 0.35) * pf : r[13] },
         est, pace: pf, hof: !!r[14], as: r[15], rings: r[16], mvp: r[17], dpoy: r[18],
         roles: (r[19] || "").split("").filter(Boolean),
-        ws48: r[20], bpmEst: r[21] == null, fmvp: r[22], an1: r[23], an2: r[24], an3: r[25], ad1: r[26], ad2: r[27], g: r[28], dbpm: r[31] == null ? null : r[31], mask: r[32] || 0, season: r[33] || null
+        ws48: r[20], bpmEst: r[21] == null, fmvp: r[22], an1: r[23], an2: r[24], an3: r[25], ad1: r[26], ad2: r[27], g: r[28], dbpm: r[31] == null ? null : r[31], mask: r[32] || 0, ht: r[34] || null, wt: r[35] || null, season: r[36] || null
       };
       p.bpm = r[21] == null ? Math.round(50 * (p.ws48 - 0.10) * 10) / 10 : r[21];
       p.raw = W.pts * p.adj.pts + W.reb * p.adj.reb + W.ast * p.adj.ast + W.stl * p.adj.stl + W.blk * p.adj.blk;
@@ -90,7 +90,7 @@
     const sh = f("S"), rp = f("R"), sd = f("D"), rb = f("B");
     const best = (k, ps) => ps.reduce((m, p) => Math.max(m, k(p)), 0);
     const nm = (k, ps) => ps.length ? ps.reduce((a, p) => (k(p) > k(a) ? p : a)).name.split(" ").slice(-1)[0] : "";
-    const passK = p => p.adj.ast, rimK = p => (p.est && has(p, "R") ? Math.max(p.adj.blk, 2.2) : p.adj.blk), rebK = p => p.adj.reb;
+    const passK = p => p.adj.ast, rimK = p => p.adj.blk, rebK = p => p.adj.reb;
     const grade = (key, val, sixVal, steps, labels, who_) => {
       // steps: [elite, good, thin, none] thresholds (per 100 possessions); labels: [elite, good, thin, none]
       const [e, gd, th, no] = steps;
@@ -453,6 +453,19 @@
     return Math.round(v * 10) / 10;
   }
   function posGap(a, b) { let m = 9; for (const x of a.pos) for (const y of b.pos) m = Math.min(m, Math.abs(PIX[x] - PIX[y])); return m; }
+  // Size mismatch for a defender D on attacker A (v1.8.0): half position gap, half real height gap.
+  // Positions say what a player does; height says how big he is (Magic is a 6'9" point guard; a 6'6" 60s power
+  // forward is not a mismatch for a 6'6" shooting guard). Height gaps under 3 inches don't count (listings vary
+  // by era). Shorter defenders get posted up; taller ones get beaten off the dribble, half as much if they're
+  // versatile (Stopper tag or 3+ positions). Scale: 0 (none) to 1.2 (a guard on a centre).
+  function sizePen(D, A) {
+    const g = posGap(D, A), pp = g >= 2 ? 1.2 : g === 1 ? 0.25 : 0;
+    if (!D.ht || !A.ht) return pp;
+    const d = A.ht - D.ht;
+    const hp = d >= 3 ? Math.min(1.2, 0.14 * (d - 2))
+             : d <= -3 ? Math.min(0.9, 0.09 * (-d - 2)) * (has(D, "D") || D.pos.length >= 3 ? 0.5 : 1) : 0;
+    return 0.5 * pp + 0.5 * hp;
+  }
   // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
   // press = consecutive games already pressed (fatigue builds after two).
   function planEffect(myL, plan, oppL, press, oppAssign) {
@@ -467,8 +480,8 @@
     const mult = { man: 1, press: 0.7 }[plan.def] || 0;
     if (mult && plan.match) for (const s of S5) {
       const D = myL[s], A = oppL[plan.match[s]]; if (!D || !A) continue;
-      const threat = cl((A.adj.pts - 12) / 14, 0.2, 1.3), gap = posGap(D, A);
-      let x = 0.5 * (dsc(D) - me.avgD) * threat - (gap >= 2 ? 1.2 : gap === 1 ? 0.25 : 0);
+      const threat = cl((A.adj.pts - 12) / 14, 0.2, 1.3);
+      let x = 0.5 * (dsc(D) - me.avgD) * threat - sizePen(D, A);
       if (oppAssign && oppAssign.scorer === plan.match[s]) x *= 1.25;      // keying on their primary scorer
       mu += mult * x;
     }
@@ -494,7 +507,7 @@
     // Out-of-position players guard someone their own size when possible (Jokic runs point but guards their centre)
     for (const s of S5) { const p = L[s]; if (!p || p.pos.includes(s)) continue;
       const t = S5.find(x => p.pos.includes(x) && oppL[x]); if (t) plan.match = putOn(plan.match, s, t); }
-    const T = oppL[target], fitsSize = s => !T || posGap(L[s], T) <= 1;
+    const T = oppL[target], fitsSize = s => !T || sizePen(L[s], T) <= 0.45;
     const cands = S5.filter(s => L[s] && fitsSize(s)), pool = cands.length ? cands : S5.filter(s => L[s]);
     plan.match = putOn(plan.match, pool.reduce((a, s) => (dsc(L[s]) > dsc(L[a]) ? s : a), pool[0]), target);
     plan.pace = prev ? prev.pace : "half";
@@ -543,7 +556,7 @@
       const p = myL[s]; if (!p) continue;
       const R = roleOf[s], bench = s === "6TH";
       let w = Math.max(2, p.adj.pts) * useOf(s) * (bench ? 0.55 : 1) * Math.exp(0.28 * gauss(r));
-      const D = guard[s]; if (D) w *= cl(1 - mm * (0.05 * dsc(D) - (posGap(D, p) >= 2 ? 0.12 : 0)), 0.72, 1.18);
+      const D = guard[s]; if (D) w *= cl(1 - mm * (0.05 * dsc(D) - 0.1 * sizePen(D, p)), 0.72, 1.18);
       if (oppPlan.def === "zone") w *= has(p, "S") ? (my.shooters >= 3 ? 1.1 : 1.04) : (p.pos.includes("C") ? 0.9 : 1);
       lines.push({ s, p, w });
     }
@@ -739,6 +752,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, canHold, playDuel, seasonStats, outOfPosition, posSkill, slotCost, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, canHold, playDuel, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);

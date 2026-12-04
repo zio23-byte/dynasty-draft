@@ -90,7 +90,92 @@ df["fr"] = df.team.map(FR)
 mode_pos = df.dropna(subset=["pos"]).groupby("player_id").pos.agg(lambda v: v.mode().iloc[0])
 df["pos"] = df.pos.fillna(df.player_id.map(mode_pos)).fillna("SF")
 df["era"] = ((df.season - 1) // 10) * 10
+df = df.rename(columns={"pf": "fouls"})                        # personal fouls ("pf" below is the pace factor)
 df["pf"] = [100.0 / pace.get((s, l), pace.get((s, "NBA"), 100.0)) for s, l in zip(df.season, df.lg)]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Steals and blocks before 1973-74 (never officially recorded). Three layers, best evidence wins:
+#  1. A model trained on 1974-1990 seasons (when they were recorded) predicts each missing season from what WAS
+#     recorded: rebounds, assists, points, shots, free throws, fouls, minutes, height, weight, position. Counting
+#     stats are compared with that season's league average (1960s rebounds are inflated by missed shots) and the
+#     targets are per 100 possessions, so the model works across eras. Checked on 1991-95 seasons it never saw.
+#  2. Players who were still playing in 1973-74 calibrate their own estimates: the ratio of their first real
+#     seasons to what the model says for those seasons is applied to their earlier, unrecorded ones (shrunk
+#     toward 1 when the real sample is small). That carries Thurmond's, West's or Frazier's real level back.
+#  3. Two hand anchors from documented unofficial counts (Sports Reference blog, Mar/Apr 2026):
+#     - Wilt: 446 blocks in 1972-73, a full-season tally kept by the Lakers (Long Beach Independent, 1 Apr 1973).
+#       Every season of his uses that per-minute, pace-adjusted rate.
+#     - Russell: no full-season tally exists. In the 13 games where both were tracked, Russell averaged 5.5
+#       blocks to Wilt's 6.2, so his career blocks are set to 5.5/6.2 of Wilt's.
+#     Unofficial steals tallies are not used: they ran far above real ones (West 7.4 a game vs 2.6 in 1973-74).
+# Estimated numbers keep the "~" in the app.
+def _estimate_stl_blk(df):
+    import os
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    ci_ = rd("Player Career Info")[["player_id", "ht_in_in", "wt"]]
+    d = df.merge(ci_, on="player_id", how="left")
+    d.index = df.index
+    POSN = {"PG": 1, "SG": 2, "SF": 3, "PF": 4, "C": 5}
+    d["posn"] = d.pos.astype(str).str.split("-").str[0].map(POSN).fillna(3)
+    feats = ["trb", "ast", "pts", "fga", "fta", "fouls"]
+    ok = d.mp > 0
+    for k in feats + ["stl", "blk"]:
+        d[k + "36"] = np.where(ok, d[k] / d.mp.where(ok, 1) * 36, np.nan)
+    # league per-36 average of each counting stat, per season and league
+    lgm = {}
+    for (s, l), g in d[d.mp > 0].groupby(["season", "lg"]):
+        lgm[(s, l)] = {k: g[k].sum() / g.mp.sum() * 36 for k in feats}
+    TR = d[(d.lg == "NBA") & d.season.between(1974, 1990)]
+    ref = {k: np.mean([lgm[(s, "NBA")][k] for s in range(1974, 1991)]) for k in feats}
+    for k in feats:
+        d[k + "_r"] = [v / lgm[(s, l)][k] * ref[k] if lgm[(s, l)][k] > 0 else np.nan
+                       for v, s, l in zip(d[k + "36"], d.season, d.lg)]
+    d["mpg"] = d.mp / d.g.clip(lower=1)
+    X = [k + "_r" for k in feats] + ["ht_in_in", "wt", "mpg", "posn"]
+    tr = d.loc[TR.index][(TR.mp >= 500)].dropna(subset=X + ["stl36", "blk36"])
+    med = tr[X].median()
+    pred = {}
+    for k in ["stl", "blk"]:
+        m = HistGradientBoostingRegressor(loss="poisson", max_iter=300, learning_rate=0.05,
+                                          early_stopping=False, random_state=0)
+        m.fit(tr[X], tr[k + "36"] * tr.pf)
+        per100 = m.predict(d[X].fillna(med))
+        pred[k] = per100 / d.pf * d.mp / 36                      # back to this season's raw total
+    d["p_stl"], d["p_blk"] = pred["stl"], pred["blk"]
+    # 2. own first real seasons (up to two, 500+ minutes, within 3 seasons of his last unrecorded one)
+    ratio = {}
+    miss = d[d.stl.isna() | d.blk.isna()]
+    for pid, gm in miss.groupby("player_id"):
+        last = gm.season.max()
+        real = d[(d.player_id == pid) & d.stl.notna() & d.blk.notna() & (d.mp >= 500)
+                 & d.season.between(last + 1, last + 3)].sort_values("season").head(2)
+        if not len(real): continue
+        n = real.mp.sum() / 1500                                   # ~ one full season = weight 1
+        for k in ["stl", "blk"]:
+            r = real[k].sum() / max(real["p_" + k].sum(), 1e-6)
+            ratio[(pid, k)] = min(1.8, max(0.6, 1 + (r - 1) * n / (n + 1)))
+    for k in ["stl", "blk"]:
+        f = d.player_id.map(lambda p: ratio.get((p, k), 1.0))
+        est = d[k].isna()
+        df.loc[est, k] = (d.loc[est, "p_" + k] * f[est]).round(1)
+        df["est_" + k] = est
+    # 3. documented anchors. Wilt blocks at his 1972-73 rate in every season (per minute, pace-adjusted): more
+    #    minutes and faster 1960s games mean more blocks per game. Conservative: his peak was likely higher.
+    wm = (df.player_id == "chambwi01") & df.est_blk
+    w73 = df[wm & (df.season == 1973)]
+    if len(w73):
+        rate = 446 / w73.mp.sum() * float(w73.pf.iloc[0])
+        df.loc[wm, "blk"] = (rate * df.loc[wm, "mp"] / df.loc[wm, "pf"]).round(1)
+    if os.environ.get("DD_ESTDUMP"):
+        dd = df.assign(p_stl=d.p_stl, p_blk=d.p_blk)
+        dd[df.est_blk][["player", "season", "team", "g", "mp", "stl", "blk", "p_stl", "p_blk"]].to_csv(os.environ["DD_ESTDUMP"])
+    wilt = df[(df.player_id == "chambwi01") & df.est_blk]
+    russ = df[(df.player_id == "russebi01") & df.est_blk]
+    if len(wilt) and len(russ):
+        target = 5.5 / 6.2 * wilt.blk.sum() / wilt.g.sum()
+        df.loc[russ.index, "blk"] = (russ.blk * target / (russ.blk.sum() / russ.g.sum())).round(1)
+    return df
+df = _estimate_stl_blk(df)
 df["ring"] = [(CHAMPS.get(s) == f and l == "NBA") or (ABA_CHAMPS.get(s) == f and l == "ABA")
               for s, f, l in zip(df.season, df.fr, df.lg)]
 df["ring"] = df.ring & (df.g >= 10)
@@ -114,6 +199,9 @@ AD1, AD2 = team("All-Defense", "1st"), team("All-Defense", "2nd")
 aw = rd("Player Award Shares"); win = aw[aw.winner == True]
 MVP = tally(win[win.award == "nba mvp"]); ABAMVP = tally(win[win.award == "aba mvp"]); DPOY = tally(win[win.award == "nba dpoy"])
 ci = rd("Player Career Info"); HOF = dict(zip(ci.player_id, ci.hof))
+# Listed height (inches) and weight (lb), one career value per player (Basketball-Reference)
+HT = {k: int(v) for k, v in zip(ci.player_id, ci.ht_in_in) if pd.notna(v)}
+WT = {k: int(v) for k, v in zip(ci.player_id, ci.wt) if pd.notna(v)}
 LABEL = dict(zip(ci.player_id, ci.pos.fillna("")))
 LABEL_POS = {"G": ["PG", "SG"], "F": ["SF", "PF"], "C": ["C"], "G-F": ["SG", "SF"], "F-G": ["SG", "SF"],
              "F-C": ["PF", "C"], "C-F": ["PF", "C"]}
@@ -166,12 +254,9 @@ def make_row(pid, fr, era, g):
     for k in ["pts", "trb", "ast"]:
         out[k] = g[k].sum() / G
         out["a" + k] = (g[k] * g.pf).sum() / G
-    for k in ["stl", "blk"]:
-        h = g[g[k].notna()]
-        if h.g.sum() >= 0.3 * G:
-            out[k] = h[k].sum() / h.g.sum(); out["a" + k] = (h[k] * h.pf).sum() / h.g.sum()
-        else:
-            out[k] = out["a" + k] = None
+    for k in ["stl", "blk"]:                    # pre-1973-74 seasons are estimated (see _estimate_stl_blk)
+        out[k] = g[k].sum() / G; out["a" + k] = (g[k] * g.pf).sum() / G
+    est_share = float(g[g.est_stl | g.est_blk].g.sum() / G)   # shown with "~" when mostly estimated
     pfac = float((g.g * g.pf).sum() / G)
     ws48 = float(g.ws.sum() * 48 / MP)
     bh = g[g.bpm.notna()]
@@ -238,9 +323,8 @@ def make_row(pid, fr, era, g):
     elif era >= 1980:
         if (x3pa >= 1 and x3p >= .35) or (x3pa >= 2.5 and x3p >= .33): r.add("S")
     if "S" not in r and ftp >= .85 and out["pts"] >= 15: r.add("S")   # pure shooters of any era (mid-range)
-    if out["blk"] is not None:
-        if (blkp or 0) >= 3.5 or out["ablk"] >= 1.8: r.add("R")
-    elif "C" in pos and out["atrb"] >= 12: r.add("R")
+    if (blkp or 0) >= 3.5 or out["ablk"] >= 1.8: r.add("R")
+    if est_share >= 0.5 and "C" in pos and out["atrb"] >= 12: r.add("R")   # the pre-1974 rule still applies
     wing = any(p in ("PG", "SG", "SF") for p in pos)            # perimeter stoppers must guard the perimeter
     if wing and (AD1.get(K, 0) + AD2.get(K, 0) >= 1 or (dbpm or 0) >= 1.5 or (stlp or 0) >= 2.5): r.add("D")
     if (trbp or 0) >= 16 or out["atrb"] >= 11: r.add("B")
@@ -270,7 +354,9 @@ def make_row(pid, fr, era, g):
             round(ws48, 3), f1(bpm), FMVP.get(K, 0),
             AN1.get(K, 0), AN2.get(K, 0), AN3.get(K, 0), AD1.get(K, 0), AD2.get(K, 0),
             int(round(G_real)), round(pfac, 3), pid, f1(dbpm),
-            sum(1 << ((int(x) - 1) % 10) for x in set(g0.season))]   # seasons played in this stint, as bits of the decade
+            sum(1 << ((int(x) - 1) % 10) for x in set(g0.season)),   # seasons played in this stint, as bits of the decade
+            1 if est_share >= 0.5 else 0,                             # steals/blocks mostly estimated (pre-1973-74)
+            HT.get(pid), WT.get(pid)]                                 # listed height (in) and weight (lb)
 
 def season_talent(x):
     """Stats-only value of one season, same formula as engine.js (box value + impact)."""
@@ -332,7 +418,8 @@ with open(OUT, "w", encoding="utf-8") as f:
     f.write("/* Generated by tools/build_players.py from Basketball-Reference data (Kaggle: sumitrodatta/nba-aba-baa-stats).\n"
             "   Row: [name, team, decade, positions (main one first), PTS, REB, AST, STL, BLK, adjPTS, adjREB, adjAST, adjSTL, adjBLK,\n"
             "         HOF (career), then for this stint only: All-Star, rings, MVP, DPOY, roles, WS/48, BPM, Finals MVP, All-NBA 1st, 2nd, 3rd,\n"
-            "         All-Defense 1st, 2nd, games, pace factor, player id, defensive BPM, seasons-in-decade bitmask]\n"
+            "         All-Defense 1st, 2nd, games, pace factor, player id, defensive BPM, seasons-in-decade bitmask,\n"
+            "         steals/blocks estimated (1 = pre-1973-74 estimate), height (in), weight (lb)]\n"
             "   adj* = per game rescaled to 100 possessions with each season's league pace. Do not edit by hand: rerun the script. */\n")
     f.write("window.TEAMS = " + json.dumps(TEAMS) + ";\n")
     f.write("/* What each franchise was called in each decade: [code, full name] */\n")
