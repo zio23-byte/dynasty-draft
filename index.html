@@ -130,7 +130,8 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .more{grid-column:1/-1;display:grid;gap:6px;margin-top:4px}
 .adv{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 14px/1.3 "Barlow Condensed",sans-serif;color:var(--mute)}
 .adv b{color:var(--ink)}
-.p .ht{white-space:nowrap}
+.row .hw{font:600 14px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);margin-top:1px}
+.row .hw b{color:var(--ink);font-weight:700;margin-right:5px}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .tag{font:600 13px/1 "Barlow Condensed",sans-serif;padding:5px 8px;border-radius:999px;background:var(--panel2);white-space:nowrap}
 .tag.hof{background:#f2c14e22;color:var(--gold)}
@@ -581,10 +582,10 @@ function posLine(p) {
 function rowHTML(x) {
   const p = x.show, sel = S.sel === p.id;
   const more = view === "detailed" ? `<div class="more">
-      <div class="adv"><span>Value <b>${f1(p.ovr)}</b></span>${p.wt ? `<span>${p.wt} lb</span>` : ""}<span>WS/48 <b>${p.ws48.toFixed(3).replace(/^0/, "")}</b></span><span>BPM <b>${p.bpmEst ? "~" : ""}${p.bpm >= 0 ? "+" : ""}${f1(p.bpm)}</b></span><span>Pace-adj ${STATS.map(([k]) => f1(p.adj[k])).join("/")}</span><span>${p.g} games${p.isPrime ? " in " + seasonLabel(p.season) : ""}</span></div>
+      <div class="adv"><span>Value <b>${f1(p.ovr)}</b></span><span>WS/48 <b>${p.ws48.toFixed(3).replace(/^0/, "")}</b></span><span>BPM <b>${p.bpmEst ? "~" : ""}${p.bpm >= 0 ? "+" : ""}${f1(p.bpm)}</b></span><span>Pace-adj ${STATS.map(([k]) => f1(p.adj[k])).join("/")}</span><span>${p.g} games${p.isPrime ? " in " + seasonLabel(p.season) : ""}</span></div>
       <div class="tags">${badges(p)}</div></div>` : "";
   return `<button class="row${sel ? " sel" : ""}${x.prime ? " prime" : ""}" type="button" data-id="${p.id}" data-prime="${x.prime ? 1 : 0}" ${x.ok ? "" : "disabled"}>
-    <div><div class="n">${esc(p.name)}</div><div class="p">${posLine(p)}${p.ht ? ` <span class="ht">· ${ftin(p.ht)}</span>` : ""}${x.ok && !x.nat ? ` · <span class="oopt">out of position</span>` : ""}</div>${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
+    <div><div class="n">${esc(p.name)}</div><div class="p">${posLine(p)}${x.ok && !x.nat ? ` · <span class="oopt">out of position</span>` : ""}</div>${p.ht ? `<div class="hw"><b>${ftin(p.ht)}</b>${p.wt ? `${p.wt} lb` : ""}</div>` : ""}${x.prime ? `<div class="ptag">Prime: ${esc(where(p))}</div>` : ""}</div>
     <div class="st">${statCells(p)}</div>
     ${x.prime ? `<div class="crown">${ICON.crown}${esc(where(p))}</div>` : ""}${more}</button>`;
 }
@@ -773,7 +774,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.8.0";                       // keep in step with sw.js
+const APP_VERSION = "v1.8.1";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };

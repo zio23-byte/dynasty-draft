@@ -10,7 +10,7 @@
     benchWeight: 0.4,                   // 6th man counts at 40%
     pedigreeWeight: 0.6,
     chemModel: 2,                       // 2 = role coverage graded against real NBA rosters (see chemistry())
-    league: { mean: 97, sd: 5, k: 22, kLow: 10, cap: 0.99 } // fitted to 13 real teams from the 72-win Bulls to the 11-win 92-93 Mavericks (avg error ~5 wins)
+    league: { mean: 97.4, sd: 5, k: 22, kLow: 10, cap: 0.99 } // fitted to 13 real teams from the 72-win Bulls to the 11-win 92-93 Mavericks (avg error ~5 wins); 97 -> 97.4 in v1.8.1 to offset the higher accolade weights
   };
   const ERAS = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   // Reference only: decade pace averages. Real per-season pace is applied in tools/build_players.py.
@@ -48,11 +48,15 @@
       p.talent = p.box + CONFIG.impactWeight * p.impact;
       // Rings are credited by stature (All-Star and All-NBA selections): stars get full credit, role players 10%.
       p.stature = Math.max(0.1, Math.min(1, p.as / 8 + p.an1 / 10 + p.an2 / 15));
-      const allNBA = Math.min(1.8, 0.15 * p.an1 + 0.10 * p.an2 + 0.05 * p.an3);
-      const allDef = Math.min(1.0, 0.10 * p.ad1 + 0.05 * p.ad2);
+      // v1.8.1: caps MVP 5, Finals MVP 6, rings 6 (were 3, 3, 5, which flattened the very top: 90s Jordan's 4 MVPs and
+      // 6 Finals MVPs counted as 3 and 3). All-NBA weights from data (1974-2026): how much better than an All-Star
+      // (value over replacement +3.3 / +1.6 / +1.1) on the All-Star scale (0.15) -> 0.21 / 0.11 / 0.08 (were 0.15 / 0.10 /
+      // 0.05). All-Defense 2nd 0.07 (was 0.05): 2nd-teamers defend nearly as well as 1st-teamers.
+      const allNBA = Math.min(3, 0.21 * p.an1 + 0.11 * p.an2 + 0.08 * p.an3);
+      const allDef = Math.min(1.0, 0.10 * p.ad1 + 0.07 * p.ad2);
       // Accolades are those earned during this stint only (Hall of Fame is career-long, so it is not counted).
-      p.pedigree = Math.min(p.as, 15) * 0.15 + Math.min(p.mvp, 3) * 0.7 + Math.min(p.dpoy, 2) * 0.4 +
-                   Math.min(p.fmvp, 3) * 0.4 + allNBA + allDef + Math.min(p.rings, 5) * 0.35 * p.stature;
+      p.pedigree = Math.min(p.as, 15) * 0.15 + Math.min(p.mvp, 5) * 0.7 + Math.min(p.dpoy, 2) * 0.4 +
+                   Math.min(p.fmvp, 6) * 0.4 + allNBA + allDef + Math.min(p.rings, 6) * 0.35 * p.stature;
       p.ovr = p.talent + CONFIG.pedigreeWeight * p.pedigree;
       const ACC = ["as", "mvp", "dpoy", "fmvp", "rings", "an1", "an2", "an3", "ad1", "ad2"];
       if (p.season == null) {
