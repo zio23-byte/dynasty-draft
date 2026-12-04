@@ -145,6 +145,10 @@ GLUE_ONOFF = float(os.environ.get("DD_GLUE", "4"))
 LEAD_AS, LEAD_WIN = int(os.environ.get("DD_LEAD_AS", "2")), float(os.environ.get("DD_LEAD_WIN", "0.6"))
 PEAK_N, PEAK_REST = int(os.environ.get("DD_PEAK_N", "4")), float(os.environ.get("DD_PEAK_REST", "0.35"))
 
+# Hand fixes for the main position (display only), where a one-season card's listing hides how a player is known:
+# Magic's and Bird's 1979-80 rookie cards are listed SG and PF that season.
+MAIN_FIX = {("johnsma02", "LAL", 1970): "PG", ("birdla01", "BOS", 1970): "SF"}
+
 def make_row(pid, fr, era, g):
     """One entry from a group of season rows: a whole stint, or a single season (for Prime)."""
     G_real, g0 = g.g.sum(), g
@@ -208,11 +212,19 @@ def make_row(pid, fr, era, g):
     pos = order[lo:hi + 1]                       # a continuous range (PG/SF -> PG/SG/SF)
     while len(pos) > 4:                          # drop whichever end is farthest from his main position
         pos = pos[1:] if prim - order.index(pos[0]) > order.index(pos[-1]) - prim else pos[:-1]
-    # Main position (shown first): where he played the most minutes in this stint. Play-by-play from 1996-97,
-    # otherwise the position he was listed at; ties go to his career position, then the smaller spot.
-    share = pbp if pbp is not None else {p: 100 * float(posm.get(p, 0)) / MP for p in order}
+    # Main position (shown first): the position Basketball-Reference LISTED him at for the most real minutes in this
+    # stint (unweighted: peak weighting is for stats, not for what he was). Play-by-play estimates are not used here:
+    # they often disagree with how a player is known (Iverson PHI 2000s: PBP says PG 52/46, listed SG 63/37).
+    # Close splits go to his career position: if it's within 15 points of the top listed one, it wins
+    # (LeBron MIA 48/52 -> SF, Iverson PHI 1997-2000 PG 56/44 -> SG). Then play-by-play, then the smaller spot.
+    M0 = g0.mp.sum(); lm0 = g0.groupby("pos").mp.sum()
+    lst0 = {p: float(lm0.get(p, 0) / M0) for p in order}
+    q0 = g0[g0.pg_percent.notna()]
+    pbp0 = {pz: float((q0[c] * q0.mp).sum() / q0.mp.sum()) for c, pz in zip(pbp_cols, order)} if q0.mp.sum() > 0 else {}
     car = CAREER.get(pid, [])
-    main = max(pos, key=lambda p: (round(share.get(p, 0), 6), p in car[:1], -order.index(p)))
+    main = max(pos, key=lambda p: (round(lst0[p], 4), round(pbp0.get(p, 0), 4), p in car[:1], -order.index(p)))
+    if car and car[0] in pos and car[0] != main and lst0[car[0]] >= lst0[main] - 0.15: main = car[0]
+    if MAIN_FIX.get(K0 := (pid, fr, int(era))) in pos: main = MAIN_FIX[K0]
     shown = [main] + [p for p in pos if p != main]          # e.g. "SF/SG/PF"; the engine sorts it back to PG-C order
     name = names[pid]
     K = (pid, fr, era)

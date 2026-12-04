@@ -479,11 +479,22 @@
       game.obox = boxScore(op.L, op.plan, me.plan, me.L, game.them, r);
       game.why = reason(game, me, op, em, eo);
       game.mine = em.parts; game.theirs = eo.parts;
+      const rd = rng(boxSeed(g, game.us, game.them));            // steals/blocks: own random numbers, same on both phones
+      addDefence(me.L, game.box, rd); addDefence(op.L, game.obox, rd);
     }
     if (won) st.w++; else st.l++;
     st.games.push(game);
     return game;
   }
+  // Steals and blocks for a box score (display only). Drawn from their OWN random numbers, never the game's, so
+  // adding them changes no result: Poisson draws around his pace-adjusted per-game numbers (bench 60%).
+  function poisson(lam, r) { let k = 0, t = Math.exp(-lam), p = r(); while (p > t && k < 30) { k++; p *= r(); } return k; }
+  function addDefence(L, box, r) {
+    for (const x of box) { const p = L[x.s]; if (!p) continue; const f = x.s === "6TH" ? 0.6 : 1;
+      x.stl = poisson(Math.max(0, p.adj.stl) * f, r); x.blk = poisson(Math.max(0, p.adj.blk) * f, r); }
+    return box;
+  }
+  const boxSeed = (g, us, them) => ((Math.imul(g + 1, 73856093) ^ Math.imul(us, 19349663) ^ Math.imul(them, 83492791)) >>> 0) || 1;
   function boxScore(myL, plan, oppPlan, oppL, pts, r) {
     const asg = withAuto(myL, plan.assign), roleOf = {};
     for (const R of ROLES) if (asg[R.k] && !R.stack) (roleOf[asg[R.k]] = roleOf[asg[R.k]] || []).push(R);
@@ -518,14 +529,14 @@
       for (const [won, d] of list) {
         const base = Math.round(104 + 6 * gauss(r)), mg = Math.max(1, Math.round(Math.abs(4 + 0.3 * Math.abs(d) + 8 * gauss(r))));
         const us = won ? base + mg : base; pf += us; pa += won ? base : base + mg;
-        for (const x of boxScore(Lu, plan, none, {}, us, r)) {
-          const a = m[x.s] || (m[x.s] = { name: x.name, gp: 0, pts: 0, reb: 0, ast: 0, hi: 0 });
-          a.gp++; a.pts += x.pts; a.reb += x.reb; a.ast += x.ast; a.hi = Math.max(a.hi, x.pts);
+        for (const x of addDefence(Lu, boxScore(Lu, plan, none, {}, us, r), r)) {
+          const a = m[x.s] || (m[x.s] = { name: x.name, gp: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0 });
+          a.gp++; a.pts += x.pts; a.reb += x.reb; a.ast += x.ast; a.stl += x.stl; a.blk += x.blk;
         }
       }
       return { gp: list.length, pf: r1(pf / list.length), pa: r1(pa / list.length),
         players: CONFIG.slots.filter(s => m[s]).map(s => { const a = m[s];
-          return { s, name: a.name, pts: r1(a.pts / a.gp), reb: r1(a.reb / a.gp), ast: r1(a.ast / a.gp), hi: a.hi }; }) };
+          return { s, name: a.name, pts: r1(a.pts / a.gp), reb: r1(a.reb / a.gp), ast: r1(a.ast / a.gp), stl: r1(a.stl / a.gp), blk: r1(a.blk / a.gp) }; }) };
     };
     const reg = run(sea.games.map(w => [!!w, power - L.mean]));
     let po = null;

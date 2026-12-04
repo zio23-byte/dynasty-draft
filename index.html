@@ -236,11 +236,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .badge{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:99px;background:#3b2f0f;color:var(--gold);font:700 14px "Barlow Condensed",sans-serif}
 .rolesbox{max-width:720px;margin:14px auto 0}
 .rolesbox h1{font:clamp(32px,8vw,48px)/1 Anton,Impact,sans-serif;text-align:center;margin:8px 0 4px}
-.lu6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.lu6 button{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;text-align:left;min-height:46px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:14px;line-height:1.2}
-.lu6 button .ps{font:15px/1 Anton,Impact,sans-serif;color:var(--orange)}
-.lu6 button em{grid-column:2;font:600 11px Barlow,sans-serif;font-style:normal;color:var(--gold)}
-.lu6 button.on{border-color:var(--purple2);box-shadow:0 0 0 2px #8b3dff66}
+.court.lucourt{max-width:380px;margin:8px auto 4px}.court.lucourt .jer svg{width:30px}.court.lucourt .jer.six svg{width:25px}.court.lucourt .jer .nm{font-size:13px}.court.lucourt .jer .tm{font-size:11px;color:var(--orange2)}
 .mus{display:grid;gap:6px}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;align-items:center;font-size:14px}
 .mrow b{font:15px Anton,Impact,sans-serif;color:var(--orange);font-weight:400;margin-right:4px}
@@ -586,6 +582,17 @@ function renderList() {
 }
 
 /* ---------- court ---------- */
+const courtLines = () => `<svg class="lines" viewBox="0 0 400 344" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101a27"/><stop offset="1" stop-color="#1d2938"/></linearGradient></defs>
+      <rect width="400" height="344" fill="url(#fl)"/>
+      ${Array.from({ length: 16 }, (_, i) => `<line x1="${i * 26}" y1="0" x2="${i * 26}" y2="344" stroke="#ffffff07"/>`).join("")}
+      <g fill="none" stroke="#c7d0dc" stroke-opacity=".55" stroke-width="2">
+        <path d="M14 18H386"/><path d="M28 18V70A172 172 0 0 0 372 70V18"/>
+        <rect x="140" y="18" width="120" height="122"/><path d="M155 140a45 45 0 0 0 90 0"/><path d="M155 140a45 45 0 0 1 90 0" stroke-dasharray="7 7"/>
+        <path d="M14 330H386"/><path d="M152 330a48 48 0 0 1 96 0"/>
+      </g>
+      <rect x="168" y="6" width="64" height="30" fill="#0b0f15" stroke="#c7d0dc" stroke-width="2.5"/><circle cx="200" cy="44" r="9" fill="none" stroke="#ff5a2a" stroke-width="3"/>
+    </svg>`;
 function courtHTML() {
   const L = lineup();
   const sp = S.sel != null ? P[S.sel] : null;
@@ -607,17 +614,7 @@ function courtHTML() {
       ${chip}${ICON.jersey(fill, edge)}${p ? `<span class="nm">${esc(last(p.name))}</span><span class="tm">${esc(where(p))}</span>` : `<span class="lb">${label}</span>`}</button>`;
   };
   return `<div class="court">
-    <svg class="lines" viewBox="0 0 400 344" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101a27"/><stop offset="1" stop-color="#1d2938"/></linearGradient></defs>
-      <rect width="400" height="344" fill="url(#fl)"/>
-      ${Array.from({ length: 16 }, (_, i) => `<line x1="${i * 26}" y1="0" x2="${i * 26}" y2="344" stroke="#ffffff07"/>`).join("")}
-      <g fill="none" stroke="#c7d0dc" stroke-opacity=".55" stroke-width="2">
-        <path d="M14 18H386"/><path d="M28 18V70A172 172 0 0 0 372 70V18"/>
-        <rect x="140" y="18" width="120" height="122"/><path d="M155 140a45 45 0 0 0 90 0"/><path d="M155 140a45 45 0 0 1 90 0" stroke-dasharray="7 7"/>
-        <path d="M14 330H386"/><path d="M152 330a48 48 0 0 1 96 0"/>
-      </g>
-      <rect x="168" y="6" width="64" height="30" fill="#0b0f15" stroke="#c7d0dc" stroke-width="2.5"/><circle cx="200" cy="44" r="9" fill="none" stroke="#ff5a2a" stroke-width="3"/>
-    </svg>
+    ${courtLines()}
     ${["C", "PF", "SF", "SG", "PG", "6TH"].map(s => jer(s)).join("")}
   </div>`;
 }
@@ -713,9 +710,10 @@ function seasonAvg(L, sea, power, id, assign) {
   try { return DD.seasonStats(L, assign, sea, power, statSeed(id)); } catch (e) { return null; }   // no stats beats a broken screen
 }
 function avgTable(t) {
-  return `<table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>HIGH</th></tr></thead><tbody>${t.players.map(x =>
-    `<tr><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f1(x.pts)}</td><td>${f1(x.reb)}</td><td>${f1(x.ast)}</td><td>${x.hi}</td></tr>`).join("")}</tbody></table>
-    <p class="hint">${t.gp} games · team ${f1(t.pf)} to ${f1(t.pa)} per game · HIGH = his most points in one game</p>`;
+  const d = v => (v == null ? "–" : f1(v));                 // teams saved before v45 have no steals/blocks
+  return `<table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th></tr></thead><tbody>${t.players.map(x =>
+    `<tr><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f1(x.pts)}</td><td>${f1(x.reb)}</td><td>${f1(x.ast)}</td><td>${d(x.stl)}</td><td>${d(x.blk)}</td></tr>`).join("")}</tbody></table>
+    <p class="hint">${t.gp} games · team ${f1(t.pf)} to ${f1(t.pa)} per game</p>`;
 }
 function avgHTML(st) {
   if (!st || !st.reg || !st.reg.players) return "";
@@ -762,7 +760,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v43";                       // keep in step with sw.js
+const APP_VERSION = "v46";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -877,12 +875,13 @@ function seriesStats(R) {
   const agg = (side) => {
     const m = new Map();
     games.forEach((g, i) => (side === "me" ? g.box : g.obox).forEach(x => {
-      const a = m.get(x.name) || { name: x.name, s: x.s, gp: 0, pts: 0, reb: 0, ast: 0, best: null };
+      const a = m.get(x.name) || { name: x.name, s: x.s, gp: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, dg: 0, best: null };
       a.gp++; a.pts += x.pts; a.reb += x.reb; a.ast += x.ast;
+      if (x.stl != null) { a.stl += x.stl; a.blk += x.blk; a.dg++; }
       if (!a.best || x.pts > a.best.pts) a.best = { pts: x.pts, reb: x.reb, ast: x.ast, game: i + 1, won: side === "me" ? g.won : !g.won };
       m.set(x.name, a);
     }));
-    return [...m.values()].map(a => ({ ...a, p: a.pts / a.gp, r: a.reb / a.gp, a: a.ast / a.gp, val: (a.pts + 0.8 * a.reb + a.ast) / a.gp }))
+    return [...m.values()].map(a => ({ ...a, p: a.pts / a.gp, r: a.reb / a.gp, a: a.ast / a.gp, st: a.dg ? a.stl / a.dg : null, bk: a.dg ? a.blk / a.dg : null, val: (a.pts + 0.8 * a.reb + a.ast) / a.gp }))
       .sort((x, y) => C.slots.indexOf(x.s) - C.slots.indexOf(y.s));
   };
   const mine = agg("me"), theirs = agg("op");
@@ -904,8 +903,7 @@ function seriesStats(R) {
 function showSeriesStats(R) {
   if (!R || !R.series) return;
   const v = seriesStats(R), f = x => x.toFixed(1), me = ONLINE.me;
-  const table = (rows, title) => `<h3>${esc(title)}</h3><table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th></tr></thead><tbody>${rows.map(x =>
-    `<tr class="${v.mvp && x.name === v.mvp.name ? "mvp" : ""}"><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f(x.p)}</td><td>${f(x.r)}</td><td>${f(x.a)}</td></tr>`).join("")}</tbody></table>`;
+  const table = (rows, title) => `<h3>${esc(title)}</h3>${statTable(rows, v.mvp)}`;
   const loserW = Math.min(v.st.w, v.st.l), winW = Math.max(v.st.w, v.st.l);
   const why = [];
   if (R.resigned) why.push(`${R.resigned === me ? "You" : esc(oppName())} resigned at ${v.st.w}-${v.st.l}.`);
@@ -1059,10 +1057,10 @@ function renderSeries(R) {
   const iWon = R.winner === me, power = ONL.power(DD, myL);
   const scouted = z.scout[me];
   const planBody = `<section class="plan" aria-label="Game plan">
+    <h3>Lineup <small>power ${f1(power)}${DD.outOfPosition(myL).v ? ` · ${f1(DD.outOfPosition(myL).v)} out of position` : ""}</small></h3>${lineupHTML(myL, S.lsel)}
     <h3>Scouting report <small>${esc(oppName())}</small></h3>${scoutHTML({ L: oppL }, myL)}
     ${scouted ? `<p class="theyplay"><b>Scouted:</b> ${esc(planSummary(z.plans[op], myL, oppL))}${z.ready[op] ? " (locked in)" : " (they can still change it)"}</p>` : ""}
     <h3>Assignments</h3>${rolesHTML(myL, pl.assign, "data-arole")}
-    <h3>Lineup <small>power ${f1(power)}${DD.outOfPosition(myL).v ? ` · ${f1(DD.outOfPosition(myL).v)} out of position` : ""}</small></h3>${lineupHTML(myL, S.lsel)}
     <h3>Defence</h3>
     <div class="seg">${Object.entries(DD.SCHEMES).map(([k, n]) => `<button type="button" data-def="${k}" aria-pressed="${pl.def === k}">${n === "Full-court press" ? "Press" : n === "Switch everything" ? "Switch" : n === "Man-to-man" ? "Man" : n}</button>`).join("")}</div>
     <p class="hint">${SCHEME_HELP[pl.def]}${pl.def === "press" && (me === "a" ? z.st.myPress : z.st.opPress) >= 2 ? " <b>You've pressed two straight games: your legs are going.</b>" : ""}</p>
@@ -1137,7 +1135,11 @@ function onlineClick(b, act_) {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to leave"; return true; }
     act(ONL.leave(me)).then(() => { if (ONLINE.off) ONLINE.off(); ONLINE.code = null; ONLINE.room = null; ONLINE.ui = null; saveOnline(); leaveOnlineView(); atMenu = true; render(); }); return true;
   }
-  if (id === "ostats") { showSeriesStats(ONLINE.room); SFX.pop(); return true; }
+  if (id === "ostats") {
+    // From the final result pop-up: close it first (it sits above dialogs), like "See the series", then show the stats
+    if (b.closest("#rvlayer")) { ONLINE.seenFinal = ONLINE.room.code + ":" + (ONLINE.room.round || 1); render(); }
+    showSeriesStats(ONLINE.room); SFX.pop(); return true;
+  }
   if (id === "orematch") { act(ONL.rematch()); return true; }
   if (id === "oresign") {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to resign"; SFX.buzz(); return true; }
@@ -1362,12 +1364,13 @@ function gtSeriesStats() {
   const agg = side => {
     const m = new Map();
     games.forEach((x, i) => (side === "me" ? x.box : x.obox).forEach(b => {
-      const a = m.get(b.name) || { name: b.name, s: b.s, gp: 0, pts: 0, reb: 0, ast: 0, best: null };
+      const a = m.get(b.name) || { name: b.name, s: b.s, gp: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, dg: 0, best: null };
       a.gp++; a.pts += b.pts; a.reb += b.reb; a.ast += b.ast;
+      if (b.stl != null) { a.stl += b.stl; a.blk += b.blk; a.dg++; }
       if (!a.best || b.pts > a.best.pts) a.best = { pts: b.pts, reb: b.reb, ast: b.ast, game: i + 1, won: side === "me" ? x.won : !x.won };
       m.set(b.name, a);
     }));
-    return [...m.values()].map(a => ({ ...a, p: a.pts / a.gp, r: a.reb / a.gp, a: a.ast / a.gp, val: (a.pts + 0.8 * a.reb + a.ast) / a.gp }))
+    return [...m.values()].map(a => ({ ...a, p: a.pts / a.gp, r: a.reb / a.gp, a: a.ast / a.gp, st: a.dg ? a.stl / a.dg : null, bk: a.dg ? a.blk / a.dg : null, val: (a.pts + 0.8 * a.reb + a.ast) / a.gp }))
       .sort((x, y) => C.slots.indexOf(x.s) - C.slots.indexOf(y.s));
   };
   const mine = agg("me"), theirs = agg("op"), winRows = iWon ? mine : theirs;
@@ -1384,13 +1387,12 @@ function gtSeriesStats() {
 }
 function showGtStats() {
   const v = gtSeriesStats(); if (!v) return;
-  const f = x => x.toFixed(1), on = esc(v.on), winW = Math.max(v.st.w, v.st.l), loseW = Math.min(v.st.w, v.st.l);
-  const table = (rows, title) => `<h3>${title}</h3><table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th></tr></thead><tbody>${rows.map(x =>
-    `<tr class="${v.mvp && x.name === v.mvp.name ? "mvp" : ""}"><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f(x.p)}</td><td>${f(x.r)}</td><td>${f(x.a)}</td></tr>`).join("")}</tbody></table>`;
+  const f = x => x.toFixed(1), on = esc(v.on), ons = /s$/.test(v.on) ? on + "'" : on + "'s", winW = Math.max(v.st.w, v.st.l), loseW = Math.min(v.st.w, v.st.l);
+  const table = (rows, title) => `<h3>${title}</h3>${statTable(rows, v.mvp)}`;
   const decided = sover(v.st), edge = v.iWon ? v.pMe - v.pOp : v.pOp - v.pMe, why = [];
   if (S.gt.resigned) why.push(`You resigned at ${v.st.w}-${v.st.l}.`);
-  if (edge >= 3) why.push(`${v.iWon ? "Your" : on + "'s"} roster was stronger on paper (power ${f(Math.max(v.pMe, v.pOp))} vs ${f(Math.min(v.pMe, v.pOp))}), and it showed.`);
-  else if (edge <= -3) why.push(`An upset: ${v.iWon ? "your" : on + "'s"} roster was weaker on paper (power ${f(Math.min(v.pMe, v.pOp))} vs ${f(Math.max(v.pMe, v.pOp))}).`);
+  if (edge >= 3) why.push(`${v.iWon ? "Your" : ons} roster was stronger on paper (power ${f(Math.max(v.pMe, v.pOp))} vs ${f(Math.min(v.pMe, v.pOp))}), and it showed.`);
+  else if (edge <= -3) why.push(`An upset: ${v.iWon ? "your" : ons} roster was weaker on paper (power ${f(Math.min(v.pMe, v.pOp))} vs ${f(Math.max(v.pMe, v.pOp))}).`);
   else why.push(`Two evenly matched rosters (power ${f(v.pMe)} vs ${f(v.pOp)}).`);
   if (v.close.length) why.push(`${v.close.length} game${v.close.length > 1 ? "s were" : " was"} decided by 5 points or fewer; ${v.iWon ? "you" : on} won ${v.closeWon} of them.`);
   if (v.theme) why.push(`What decided ${v.iWon ? "your" : "their"} wins most often: ${v.iWon ? v.theme[0] : v.theme[0].replace("your", "their")} (${v.theme[1]} of ${v.iWon ? v.st.w : v.st.l}).`);
@@ -1399,7 +1401,7 @@ function showGtStats() {
     <h3 id="gsst">Series stats: ${title}</h3>
     <ul class="sumlist">
       ${v.mvp ? `<li><b>SERIES MVP</b>${esc(v.mvp.name)}: ${f(v.mvp.p)} pts, ${f(v.mvp.r)} reb, ${f(v.mvp.a)} ast per game.</li>` : ""}
-      ${v.xf && v.xf.over >= 2 ? `<li><b>X-FACTOR</b>${esc(v.xf.name)} (${v.xf.side === "me" ? "yours" : on + "'s"}) averaged ${f(v.xf.p)} points, about ${Math.round(v.xf.over)} more than usual.</li>` : ""}
+      ${v.xf && v.xf.over >= 2 ? `<li><b>X-FACTOR</b>${esc(v.xf.name)} (${v.xf.side === "me" ? "yours" : ons}) averaged ${f(v.xf.p)} points, about ${Math.round(v.xf.over)} more than usual.</li>` : ""}
       ${v.top ? `<li><b>BEST GAME</b>${esc(v.top.name)} had ${v.top.best.pts} points${v.top.best.reb >= 10 ? `, ${v.top.best.reb} rebounds` : ""}${v.top.best.ast >= 8 ? `, ${v.top.best.ast} assists` : ""} in game ${v.top.best.game} (${v.top.best.won ? "a win" : "a loss"}).</li>` : ""}
       <li><b>${decided ? `WHY ${v.iWon ? "YOU" : on.toUpperCase()} WON` : "HOW IT WENT"}</b>${why.join(" ")}</li>
     </ul>
@@ -1416,10 +1418,17 @@ function swapPlayers(ids, a, b, assign) {
   }
 }
 function lineupHTML(L, sel) {
-  const pen = {}; for (const n of DD.outOfPosition(L).notes) pen[n.slot] = n;
-  return `<div class="lu6">${C.slots.map(s => { const p = L[s], oop = pen[s];
-    return `<button type="button" data-lswap="${s}" class="${sel === s ? "on" : ""}" aria-pressed="${sel === s}"><span class="ps">${s === "6TH" ? "6th" : s}</span><span>${esc(p.name)}</span>${oop ? `<em>out of position ${f1(oop.v)}${/covers/.test(oop.label) ? ", skills help" : ""}</em>` : ""}</button>`; }).join("")}</div>
-    <p class="hint">${sel ? `Now tap who ${esc(last(L[sel].name))} swaps with.` : "Tap two players to swap them, including your sixth man. Out of position costs power: more the further he moves, less if he has what the spot needs (size to move up, guard skills to move down). In man or press, have him guard someone his size to save half."}</p>`;
+  const jer = slot => {
+    const p = L[slot], ok = !!sel && slot !== sel, q = sel && L[sel];
+    const cost = ok ? Math.round((DD.slotCost(q, slot).v + DD.slotCost(p, sel).v - DD.slotCost(q, sel).v - DD.slotCost(p, slot).v) * 10) / 10 : 0;
+    const own = !ok ? DD.slotCost(p, slot).v : 0;          // out of position where he is now
+    const chip = ok && cost ? `<span class="cost ${cost < 0 ? "neg" : "pos"}">${cost > 0 ? "+" : "−"}${f1(Math.abs(cost))}</span>`
+      : own ? `<span class="cost neg">−${f1(Math.abs(own))}</span>` : "";
+    const label = slot === "6TH" ? "6th" : slot;
+    return `<button class="jer${ok ? " ok" : ""}${ok && cost < 0 ? " oop" : ""}${slot === "6TH" ? " six" : ""}${sel === slot ? " mv" : ""}" type="button" data-lswap="${slot}" aria-pressed="${sel === slot}" style="left:${SPOTS[slot][0]}%;top:${SPOTS[slot][1]}%" aria-label="${label}: ${esc(p.name)}">
+      ${chip}${ICON.jersey("#ff7a1a", "#ffc08a")}<span class="nm">${esc(last(p.name))}</span><span class="tm">${label}</span></button>`;
+  };
+  return `<div class="court lucourt">${courtLines()}${["C", "PF", "SF", "SG", "PG", "6TH"].map(jer).join("")}</div>`;
 }
 const gtTag = g => (g.champ ? "Gauntlet champions" : `cleared ${g.cleared} of 5, out in the ${RUNGS[g.cleared].toLowerCase()}`) + (g.coachWins ? ` · ${g.coachWins} coaching win${g.coachWins > 1 ? "s" : ""}` : "");
 function gtStart(ids, src, assign) {
@@ -1491,12 +1500,12 @@ function planHTML() {
   const key = pl.assign.scorer || S5.reduce((a, x) => (me[x].adj.pts > me[a].adj.pts ? x : a), "PG");
   const onKey = (op.def === "man" || op.def === "press") && op.match ? S5.find(d => op.match[d] === key) : null;
   return `<section class="plan" aria-label="Game plan">
+    <h3>Lineup <small>power ${f1(g.power)}${DD.outOfPosition(me).v ? ` · ${f1(DD.outOfPosition(me).v)} out of position` : ""}</small></h3>
+    ${lineupHTML(me, S.lsel)}
     <h3>Scouting report <small>${esc(oname(o))}</small></h3>${scoutHTML(o, me)}
     <p class="theyplay">They're playing <b>${esc(DD.SCHEMES[op.def].toLowerCase())}</b>${onKey && o.L[onKey] ? `, ${esc(last(o.L[onKey].name))} on ${esc(last(me[key].name))}` : ""}, ${op.pace === "push" ? "pushing the pace" : "in the half-court"}.</p>
     <h3>${started ? `Adjust your plan <small>series ${st.w}-${st.l}</small>` : "Assignments"}</h3>
     ${rolesHTML(me, pl.assign, "data-arole")}
-    <h3>Lineup <small>power ${f1(g.power)}${DD.outOfPosition(me).v ? ` · ${f1(DD.outOfPosition(me).v)} out of position` : ""}</small></h3>
-    ${lineupHTML(me, S.lsel)}
     <h3>Defence</h3>
     <div class="seg">${Object.entries(DD.SCHEMES).map(([k, n]) => `<button type="button" data-def="${k}" aria-pressed="${pl.def === k}">${n === "Full-court press" ? "Press" : n === "Switch everything" ? "Switch" : n === "Man-to-man" ? "Man" : n}${dl("def:" + k)}</button>`).join("")}</div>
     <p class="hint">${SCHEME_HELP[pl.def]}${pl.def === "press" && st.myPress >= 2 ? ` <b>You've pressed ${st.myPress} straight games: your legs are going.</b>` : ""}</p>
@@ -1510,7 +1519,13 @@ function planHTML() {
     <div class="planbar"><button class="ghost" id="coachpick" type="button">Coach's pick</button>${odds != null ? `<span class="od">Series odds ${odds}%</span>` : ""}</div>
   </section>`;
 }
-const boxTxt = b => b.slice(0, 3).map(x => `${esc(last(x.name))} ${x.pts}${x.reb >= 10 ? `/${x.reb}r` : ""}${x.ast >= 8 ? `/${x.ast}a` : ""}`).join(", ");
+const boxTxt = b => b.slice(0, 3).map(x => `${esc(last(x.name))} ${x.pts}${x.reb >= 10 ? `/${x.reb}r` : ""}${x.ast >= 8 ? `/${x.ast}a` : ""}${x.stl >= 4 ? `/${x.stl}s` : ""}${x.blk >= 4 ? `/${x.blk}b` : ""}`).join(", ");
+// Per-game averages table for series stats (Gauntlet and online)
+function statTable(rows, mvp) {
+  const f = x => (x == null ? "–" : x.toFixed(1));
+  return `<table class="stt"><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th></tr></thead><tbody>${rows.map(x =>
+    `<tr class="${mvp && x.name === mvp.name ? "mvp" : ""}"><td>${esc(last(x.name))} <small>${x.s === "6TH" ? "6th" : x.s}</small></td><td>${f(x.p)}</td><td>${f(x.r)}</td><td>${f(x.a)}</td><td>${f(x.st)}</td><td>${f(x.bk)}</td></tr>`).join("")}</tbody></table>`;
+}
 function gamesHTML(st, fresh) {
   const out = []; let k = 0;
   st.games.forEach((x, i) => {
