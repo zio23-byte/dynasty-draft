@@ -299,6 +299,11 @@ kept = {r[30] for r in rows}
 cand = df[df.player_id.isin(kept) & (df.g >= 40) & (df.mp >= 1200)].copy()
 cand["tal"] = [season_talent(x) for x in cand.itertuples()]
 best = cand.sort_values("tal").groupby("player_id").tail(1)
+# Hand-picked Prime seasons (iconic seasons over the value formula): Wilt's 50.4 ppg 1961-62
+PRIME_FIX = {"chambwi01": 1962}
+for pid_, yr in PRIME_FIX.items():
+    pick = cand[(cand.player_id == pid_) & (cand.season == yr)]
+    if len(pick): best = pd.concat([best[best.player_id != pid_], pick.head(1)])
 primes = []
 for x in best.itertuples():
     row = make_row(x.player_id, x.fr, x.era, df.loc[[x.Index]])

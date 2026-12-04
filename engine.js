@@ -54,7 +54,20 @@
       p.pedigree = Math.min(p.as, 15) * 0.15 + Math.min(p.mvp, 3) * 0.7 + Math.min(p.dpoy, 2) * 0.4 +
                    Math.min(p.fmvp, 3) * 0.4 + allNBA + allDef + Math.min(p.rings, 5) * 0.35 * p.stature;
       p.ovr = p.talent + CONFIG.pedigreeWeight * p.pedigree;
-      if (p.season == null) { CARDS.set(p.pid + "|" + p.team + "|" + p.era, { pid: p.pid, L: has(p, "L"), as: p.as, fmvp: p.fmvp, rings: p.rings, mvp: p.mvp }); CAREER.clear(); }
+      const ACC = ["as", "mvp", "dpoy", "fmvp", "rings", "an1", "an2", "an3", "ad1", "ad2"];
+      if (p.season == null) {
+        CARDS.set(p.pid + "|" + p.team + "|" + p.era, { pid: p.pid, L: has(p, "L"), as: p.as, fmvp: p.fmvp, rings: p.rings, mvp: p.mvp,
+          ped: p.pedigree, acc: Object.fromEntries(ACC.map(k => [k, p[k]])) }); CAREER.clear();
+      } else {
+        // A Prime is his best season's stats with his best resume: the accolades of whichever of his cards has the
+        // most pedigree (Prime Jordan = 1987-88 with the 90s Bulls' rings, MVPs and Finals MVPs)
+        let top = null; for (const c of CARDS.values()) if (c.pid === p.pid && (!top || c.ped > top.ped)) top = c;
+        if (top && top.ped > p.pedigree) {
+          Object.assign(p, top.acc);
+          p.stature = Math.max(0.1, Math.min(1, p.as / 8 + p.an1 / 10 + p.an2 / 15));
+          p.pedigree = top.ped; p.ovr = p.talent + CONFIG.pedigreeWeight * p.pedigree;
+        }
+      }
       return p;
     });
   }

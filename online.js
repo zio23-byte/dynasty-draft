@@ -76,7 +76,17 @@
 
   /* ---------------- rules ---------------- */
   const T = { spinWait: 15000, anim: 2600, reAnim: 1800, pick: 10000, firstPlan: 45000, plan: 20000, grace: 5000, stale: 4000, reveal: 10000, tip: 3500 };
-  if (typeof location !== "undefined" && /[?&]fast=1/.test(location.search)) for (const k in T) T[k] = Math.round(T[k] / 5);   // test mode only
+  const FAST = typeof location !== "undefined" && /[?&]fast=1/.test(location.search);
+  if (FAST) for (const k in T) T[k] = Math.round(T[k] / 5);   // test mode only
+  // Timers the host can choose in the lobby (seconds; the first value of each is not the default, see DEFAULTS)
+  const TIMER_CHOICES = { pick: [10, 15, 20, 30, 45, 60], first: [30, 45, 60, 90], plan: [15, 20, 30, 45, 60] };
+  const TIMER_DEFAULTS = { pick: 10, first: 45, plan: 20 };
+  const sec = (R, k) => {                                     // the room's choice in ms (falls back to the default)
+    const v = R && R.cfg && TIMER_CHOICES[k].includes(R.cfg[k]) ? R.cfg[k] : TIMER_DEFAULTS[k];
+    return Math.round(v * 1000 / (FAST ? 5 : 1));
+  };
+  const tPick = R => sec(R, "pick"), tSpin = R => Math.max(T.spinWait, sec(R, "pick"));   // time to press Spin: 15 s, or the pick time if longer
+  const tFirst = R => sec(R, "first"), tPlan = R => sec(R, "plan");
   const SLOTS = ["PG", "SG", "SF", "PF", "C", "6TH"];
   const other = w => (w === "a" ? "b" : "a");
   const snake = first => { const s = other(first), o = []; for (const pair of [[first, s], [s, first], [first, s], [s, first], [first, s], [s, first]]) o.push(...pair); return o; };
@@ -89,7 +99,7 @@
     R.players = R.players || {}; R.L = R.L || {}; R.L.a = R.L.a || {}; R.L.b = R.L.b || {};
     R.re = R.re || { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } };
     R.pu = R.pu || {}; for (const w of ["a", "b"]) R.pu[w] = Object.assign({ double: 0, trade: 0, prime: 0, block: 0 }, R.pu[w] || {});
-    R.seq = R.seq || []; R.log = R.log || []; R.cfg = Object.assign({ coach: true }, R.cfg || {}); R.tally = Object.assign({ a: 0, b: 0 }, R.tally || {});
+    R.seq = R.seq || []; R.log = R.log || []; R.cfg = Object.assign({ coach: true }, TIMER_DEFAULTS, R.cfg || {}); R.tally = Object.assign({ a: 0, b: 0 }, R.tally || {});
     if (R.series) {
       const z = R.series; z.st = z.st || {}; z.st.games = z.st.games || []; z.st.events = z.st.events || [];
       z.st.w = z.st.w || 0; z.st.l = z.st.l || 0; z.st.myPress = z.st.myPress || 0; z.st.opPress = z.st.opPress || 0;
@@ -142,18 +152,20 @@
     },
     // Host's choice in the lobby: coach every game, or let the teams play it out on Coach's pick
     setCoach(on) { return R => { R = norm(R); if (!R || R.phase !== "lobby") return undefined; R.cfg.coach = !!on; return R; }; },
+    // Host's choice in the lobby: pick time, plan time before game 1, plan time between games (seconds, from the presets)
+    setTimer(k, v) { return R => { R = norm(R); v = +v; if (!R || R.phase !== "lobby" || !TIMER_CHOICES[k] || !TIMER_CHOICES[k].includes(v)) return undefined; R.cfg[k] = v; return R; }; },
     start(now, rand) {
       return R => {
         R = norm(R); if (!R || R.phase !== "lobby" || !R.players.b) return undefined;
         R.first = rand() < 0.5 ? "a" : "b"; R.seq = snake(R.first); R.phase = "draft"; R.pickNo = 0;
-        R.turn = { who: R.seq[0], spin: null, n: 0, left: 1, deadline: now + T.spinWait };
+        R.turn = { who: R.seq[0], spin: null, n: 0, left: 1, deadline: now + tSpin(R) };
         say(R, `${R.players[R.first].name} picks first`); return R;
       };
     },
     spin(DD, P, who, now, rand) {
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || R.turn.spin) return undefined;
-        R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.n++; R.turn.deadline = now + T.anim + T.pick; R.turn.blocked = R.turn.blocked || 0;
+        R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.n++; R.turn.deadline = now + T.anim + tPick(R); R.turn.blocked = R.turn.blocked || 0;
         return R;
       };
     },
@@ -161,7 +173,7 @@
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || !R.turn.spin || !(R.re[who][kind] > 0)) return undefined;
         const s = respinFor(DD, P, R, who, kind, rand); if (!s) return undefined;
-        R.re[who][kind]--; R.turn.spin = s; R.turn.n++; R.turn.kind = kind; R.turn.deadline = now + T.reAnim + T.pick;
+        R.re[who][kind]--; R.turn.spin = s; R.turn.n++; R.turn.kind = kind; R.turn.deadline = now + T.reAnim + tPick(R);
         return R;
       };
     },
@@ -171,7 +183,7 @@
         R = norm(R); const who = other(by);
         if (!R || R.phase !== "draft" || R.turn.who !== who || !R.turn.spin || R.pu[by].block || R.turn.blocked) return undefined;
         const s = respinFor(DD, P, R, who, "team", rand); if (!s) return undefined;
-        R.pu[by].block = 1; R.turn.blocked = 1; R.turn.spin = s; R.turn.n++; R.turn.kind = "team"; R.turn.deadline = now + T.reAnim + T.pick;
+        R.pu[by].block = 1; R.turn.blocked = 1; R.turn.spin = s; R.turn.n++; R.turn.kind = "team"; R.turn.deadline = now + T.reAnim + tPick(R);
         say(R, `${R.players[by].name} blocked the spin`); return R;
       };
     },
@@ -182,7 +194,7 @@
         if (DD.open(lineupOf(P, R.L[who])).length < 2) return undefined;
         const i = R.seq.indexOf(who, 1); if (i < 0) return undefined;
         R.seq.splice(i, 1); R.pu[who].double = 1; R.turn.left = 2; R.turn.dbl = 1;
-        if (R.turn.spin && now) R.turn.deadline = now + T.pick;     // a fresh 10 seconds for the two picks
+        if (R.turn.spin && now) R.turn.deadline = now + tPick(R);     // a fresh pick clock for the two picks
         return R;
       };
     },
@@ -190,7 +202,7 @@
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || R.pu[who].trade || R.L[who][slot] == null) return undefined;
         const p = P[R.L[who][slot]]; delete R.L[who][slot]; R.pu[who].trade = 1; R.seq.push(who);   // one extra turn to refill
-        if (R.turn.spin && now) R.turn.deadline = now + T.pick;     // fresh clock after clearing the spot
+        if (R.turn.spin && now) R.turn.deadline = now + tPick(R);     // fresh clock after clearing the spot
         say(R, `${R.players[who].name} traded ${p ? p.name : "a player"}`); return R;
       };
     },
@@ -217,23 +229,23 @@
     _after(DD, P, R, who, now) {
       const L = lineupOf(P, R.L[who]);
       if (R.turn.left > 0 && DD.open(L).length && DD.pool(avail(P, R), L, R.turn.spin.team, R.turn.spin.era).length) {
-        R.turn.deadline = now + T.pick; return R;                  // second pick of a double, fresh clock
+        R.turn.deadline = now + tPick(R); return R;                  // second pick of a double, fresh clock
       }
-      if (R.turn.left > 0 && DD.open(L).length) { R.turn.spin = null; R.turn.deadline = now + T.spinWait; return R; }   // nobody left here: spin again
+      if (R.turn.left > 0 && DD.open(L).length) { R.turn.spin = null; R.turn.deadline = now + tSpin(R); return R; }   // nobody left here: spin again
       R.seq.shift(); R.pickNo++;
       while (R.seq.length && !DD.open(lineupOf(P, R.L[R.seq[0]])).length) R.seq.shift();
       if (!R.seq.length) return ONL._toSeries(DD, P, R, now);
-      R.turn = { who: R.seq[0], spin: null, n: (R.turn.n || 0) + 1, left: 1, deadline: now + T.spinWait };
+      R.turn = { who: R.seq[0], spin: null, n: (R.turn.n || 0) + 1, left: 1, deadline: now + tSpin(R) };
       return R;
     },
     // Out of time: spin for them if they haven't, otherwise take the best player who fits
     timeout(DD, P, who, now, rand) {
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || now < R.turn.deadline) return undefined;
-        if (!R.turn.spin) { R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.n++; R.turn.deadline = now + T.anim + T.pick; return R; }
+        if (!R.turn.spin) { R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.n++; R.turn.deadline = now + T.anim + tPick(R); return R; }
         const L = lineupOf(P, R.L[who]), open = DD.open(L);
         const best = DD.pool(avail(P, R), L, R.turn.spin.team, R.turn.spin.era).sort((x, y) => y.ovr - x.ovr)[0];
-        if (!best) { R.turn.spin = null; R.turn.deadline = now + T.spinWait; return R; }
+        if (!best) { R.turn.spin = null; R.turn.deadline = now + tSpin(R); return R; }
         // his own position if one is open, else wherever he's worth most after the out-of-position cost
         const slot = open.filter(s => s !== "6TH").find(s => DD.native(best, s))
           || open.map(s => [s, s === "6TH" ? 0.4 * best.ovr : best.ovr + DD.slotCost(best, s).v]).sort((x, y) => y[1] - x[1])[0][0];
@@ -253,7 +265,7 @@
       const home = other(R.first);                                 // the second picker gets home court
       const coach = R.cfg.coach !== false;
       R.series = { gameNo: 0, plans: { a: pa, b: pb }, ready: coach ? { a: 0, b: 0 } : { a: 1, b: 1 }, scout: { a: 0, b: 0 }, home,
-        deadline: now + (coach ? T.firstPlan : T.tip), revealUntil: 0,
+        deadline: now + (coach ? tFirst(R) : T.tip), revealUntil: 0,
         st: { games: [], w: 0, l: 0, home: home === "a", myPress: 0, opPress: 0, events: [] } };
       say(R, coach ? "Draft complete. Set your game plan for game 1." : "Draft complete. Tip-off!");
       return R;
@@ -274,8 +286,12 @@
         return R;
       };
     },
+    TIMER_CHOICES, TIMER_DEFAULTS,
     scout(who) {
-      return R => { R = norm(R); if (!R || R.phase !== "series" || R.series.scout[who]) return undefined; R.series.scout[who] = 1; say(R, `${R.players[who].name} used Scout`); return R; };
+      return R => { R = norm(R); if (!R || R.phase !== "series" || R.series.scout[who]) return undefined;
+        const z = R.series, op = other(who);
+        z.scout[who] = { after: z.st.games.length, locked: z.ready[op] ? 1 : 0, plan: JSON.parse(JSON.stringify(z.plans[op] || {})) };   // their plan at THIS moment
+        say(R, `${R.players[who].name} used Scout`); return R; };
     },
     // Play the next game when both are locked in, or when the clock has run out (with a short grace for late submits)
     play(DD, P, now, gameNo) {
@@ -293,7 +309,7 @@
         DD.playDuel(z.st, A, B, r);
         z.gameNo++; z.revealUntil = now + T.reveal; z.seen = { a: 0, b: 0 }; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
         if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; R.tally[R.winner]++; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
-        else z.deadline = z.revealUntil + (coach ? T.plan : 0);   // the result is shown first, then 20 s to adjust
+        else z.deadline = z.revealUntil + (coach ? tPlan(R) : 0);   // the result is shown first, then the between-games time to adjust
         return R;
       };
     },
