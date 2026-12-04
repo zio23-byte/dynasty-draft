@@ -760,7 +760,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v47";                       // keep in step with sw.js
+const APP_VERSION = "v1.5.0";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1571,10 +1571,10 @@ function renderRoles() {
   if (!S.coachIt) {
     app.innerHTML = `<section class="rolesbox menu" style="padding-top:12px">
       <div style="text-align:center"><span class="modechip classic">CLASSIC MODE</span></div>
-      <h1 style="font-size:clamp(38px,10vw,60px)">DRAFT<br><span>COMPLETE</span></h1>
-      <p class="tagline">Play the season now with Coach's pick, or set your own roles and lineup first.</p>
+      <h1 style="font-size:clamp(38px,10vw,60px)">${S.replay ? "RUN IT<br><span>BACK</span>" : "DRAFT<br><span>COMPLETE</span>"}</h1>
+      <p class="tagline">${S.replay ? "Same six, new season. Quick play with Coach's pick, or change your roles and lineup first." : "Play the season now with Coach's pick, or set your own roles and lineup first."}</p>
       <div class="modes">
-        <button class="mode classic" type="button" id="qplay"><span><b>QUICK PLAY</b><span>Coach's pick roles, lineup as drafted. Straight to the season.</span></span></button>
+        <button class="mode classic" type="button" id="qplay"><span><b>QUICK PLAY</b><span>${S.replay ? "Coach's pick roles, same lineup. Straight to the season." : "Coach's pick roles, lineup as drafted. Straight to the season."}</span></span></button>
         <button class="mode gaunt" type="button" id="qcoach"><span><b>COACH IT</b><span>Choose who leads, scores and runs the offence, and swap your lineup.</span></span></button>
       </div>
       <p class="hint" style="text-align:center;margin-top:14px">Settings has <b>Always quick play</b> if you'd rather skip this step.</p>
@@ -1828,8 +1828,8 @@ document.body.addEventListener("click", e => {
   if (b.id === "gstats") { showGtStats(); SFX.pop(); return; }
   if (b.id === "gpopbtn") { store("dd-gpop", !gPopups()); showSettings(); return; }
   if (b.id === "gcoach") { S.gt.coachIt = true; SFX.pop(); render(); if (!load("dd-tips")) showTips(); return; }
-  if (b.id === "qplay") { finish(); render(); window.scrollTo({ top: 0 }); return; }
-  if (b.id === "qcoach") { S.coachIt = true; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "qplay") { S.replay = false; S.lastAssign = null; finish(); render(); window.scrollTo({ top: 0 }); return; }
+  if (b.id === "qcoach") { if (S.replay && S.lastAssign) S.assign = S.lastAssign; S.replay = false; S.lastAssign = null; S.coachIt = true; SFX.pop(); render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "quickbtn") { store("dd-quick", !load("dd-quick")); showSettings(); return; }
   if (b.dataset.def) { curPlan().def = b.dataset.def; SFX.pop(); planChanged(); return; }
   if (b.dataset.pace) { curPlan().pace = b.dataset.pace; SFX.pop(); planChanged(); return; }
@@ -1902,8 +1902,13 @@ document.body.addEventListener("click", e => {
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
   if (b.id === "oddsbtn") { store("dd-odds", !showOdds()); showSettings(); render(); return; }
   if (b.id === "details") { view = view === "detailed" ? "simple" : "detailed"; store("dd-view", view); S.sort = null; render(); return; }
-  if (b.id === "resim") { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null;
-    S.result.stats = seasonAvg(lineup(), S.result.season, S.result.rating.power, S.result.id, S.assign); SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
+  if (b.id === "resim") {
+    // Run the season back with the same six: choose Quick play or Coach it again (last plan kept for Coach it)
+    if (load("dd-quick")) { S.result.season = DD.season(S.result.rating.power, r); S.result.id = Date.now(); S.result.gt = null;
+      S.result.stats = seasonAvg(lineup(), S.result.season, S.result.rating.power, S.result.id, S.assign); SFX.result(S.result.season.wins); const bst = load("dd-best"); if (!bst || S.result.season.wins > bst.w) store("dd-best", { w: S.result.season.wins }); render(); return; }
+    S.lastAssign = S.assign ? { ...S.assign } : null; S.assign = DD.coachRoles(lineup());
+    S.phase = "roles"; S.coachIt = false; S.replay = true; S.lsel = null; SFX.pop(); render(); window.scrollTo({ top: 0 }); return;
+  }
   if (b.id === "share") { const t = shareText(); const show = () => { document.getElementById("sharebox").innerHTML = `<textarea readonly aria-label="Result text">${esc(t)}</textarea>`; };
     try { navigator.clipboard.writeText(t).then(() => toast("Result copied"), show); } catch (err) { show(); } }
 });
