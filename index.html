@@ -760,7 +760,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v46";                       // keep in step with sw.js
+const APP_VERSION = "v47";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1328,7 +1328,7 @@ function olabel(o) {
 let GTL = null, GTK = "";
 const gtLineup = () => { const k = C.slots.map(s => S.gt.ids[s]).join(); if (k !== GTK) { GTK = k; GTL = {}; for (const s of C.slots) GTL[s] = P[S.gt.ids[s]]; } return GTL; };
 const showOdds = () => !!load("dd-odds");
-const ROLE_BASE = 3.4, ROLE_SCALE = 1.6;   // Coach's pick roles on a typical team score ~3.4, so Classic stays calibrated
+const ROLE_BASE = 3.5, ROLE_SCALE = 1.6;   // Coach's pick roles on a typical team score ~3.5 (v47 anchor/leader fits), so Classic stays calibrated
 const meSide = () => ({ L: gtLineup(), base: S.gt.power, plan: S.gt.plan });
 const opSide = () => { const o = oppById(S.gt.opp); return { L: o.L, base: o.power, plan: S.gt.oplan }; };
 const sover = st => st && (st.w === 4 || st.l === 4);

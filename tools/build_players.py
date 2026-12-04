@@ -303,6 +303,19 @@ primes = []
 for x in best.itertuples():
     row = make_row(x.player_id, x.fr, x.era, df.loc[[x.Index]])
     primes.append(row + [int(x.season)])
+# A Prime can play every position any version of him played: one season often shows only one position, but at
+# his peak he could play all of his career's spots (Prime Paul George: SF and SG; Prime LeBron: all of his).
+# Union of the Prime's own positions and every card of his, gaps filled; his main position stays first.
+card_pos = {}
+for r in rows:
+    card_pos.setdefault(r[30], set()).update(r[3].split("/"))
+POS_ORDER = ["PG", "SG", "SF", "PF", "C"]
+for pr in primes:
+    shown = pr[3].split("/")
+    allp = set(shown) | card_pos.get(pr[30], set())
+    idx = sorted(POS_ORDER.index(p) for p in allp)
+    full = POS_ORDER[idx[0]:idx[-1] + 1]
+    pr[3] = "/".join([shown[0]] + [p for p in full if p != shown[0]])
 primes.sort(key=lambda x: x[30])
 rows.sort(key=lambda x: (x[1], x[2], x[0]))
 TEAMS = {"ATL":"Hawks","BOS":"Celtics","BKN":"Nets","CHA":"Hornets","CHI":"Bulls","CLE":"Cavaliers","DAL":"Mavericks",

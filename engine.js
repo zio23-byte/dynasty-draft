@@ -54,6 +54,7 @@
       p.pedigree = Math.min(p.as, 15) * 0.15 + Math.min(p.mvp, 3) * 0.7 + Math.min(p.dpoy, 2) * 0.4 +
                    Math.min(p.fmvp, 3) * 0.4 + allNBA + allDef + Math.min(p.rings, 5) * 0.35 * p.stature;
       p.ovr = p.talent + CONFIG.pedigreeWeight * p.pedigree;
+      if (p.season == null) { CARDS.set(p.pid + "|" + p.team + "|" + p.era, { pid: p.pid, L: has(p, "L"), as: p.as, fmvp: p.fmvp, rings: p.rings, mvp: p.mvp }); CAREER.clear(); }
       return p;
     });
   }
@@ -274,16 +275,39 @@
   const cl = (x, a, b) => Math.max(a, Math.min(b, x)), c01 = x => cl(x, 0, 1);
   const lastName = p => { const w = p.name.split(" "), sfx = /^(Jr\.?|Sr\.?|II|III|IV)$/; return w.length > 1 && sfx.test(w[w.length - 1]) ? w[w.length - 2] : w[w.length - 1]; };
   const dsc = p => (p.dbpm == null ? 0 : p.dbpm) + 0.6 * (p.adj.stl - 1) + 0.4 * (p.adj.blk - 0.8) + (has(p, "D") ? 0.8 : 0);
+  const CARDS = new Map(), CAREER = new Map();          // card key -> accolades; pid -> career totals (cached)
+  function career(p) {
+    let c = CAREER.get(p.pid); if (c) return c;
+    c = { L: 0, as: 0, fmvp: 0, rings: 0, mvp: 0 };
+    for (const x of CARDS.values()) if (x.pid === p.pid) { c.as += x.as; c.fmvp += x.fmvp; c.rings += x.rings; c.mvp += x.mvp; if (x.L) c.L = 1; }
+    if (!c.as && !c.L && !CARDS.size) c = { L: has(p, "L"), as: p.as, fmvp: p.fmvp, rings: p.rings, mvp: p.mvp };
+    CAREER.set(p.pid, c); return c;
+  }
   function roleFit(k, p) {
     if (!p) return 0;
     switch (k) {
       case "scorer": return c01((p.adj.pts - 15) / 13 + (has(p, "A") ? 0.15 : 0));
       case "second": return c01((p.adj.pts - 11) / 11 + (has(p, "S") ? 0.1 : 0));
       case "fg": return c01((p.adj.ast - 3.5) / 6 + (has(p, "P") ? 0.15 : 0));
-      case "anchor": return c01((p.adj.blk - 0.6) / 2 + (p.dbpm || 0) / 4 + (has(p, "R") ? 0.2 : 0) + (has(p, "B") ? 0.1 : 0));
+      case "anchor": {
+        // The defence's centrepiece. Recognition first (DPOY, All-Defense), then whichever he is: a rim protector
+        // (blocks are a strong signal on their own) or a perimeter stopper (capped: steals alone don't make an
+        // anchor, so a guard needs All-Defense or DPOY to be a great fit). Defensive BPM counts a little: it
+        // flatters big men who rebound and get steals (Jokic). Before 1968-69 there was no All-Defense team, so a
+        // data-tagged rim protector (Russell, Wilt) gets that credit instead.
+        const rim = (p.adj.blk - 0.6) / 2 + (has(p, "R") ? 0.2 : 0) + (has(p, "B") ? 0.05 : 0);
+        const per = Math.min(0.35, (has(p, "D") ? 0.2 : 0) + Math.max(0, p.adj.stl - 1.2) / 3);
+        const rep = p.era < 1970 ? (has(p, "R") ? 0.3 : 0) : Math.min(0.6, 0.35 * Math.min(p.dpoy, 2) + 0.12 * p.ad1 + 0.07 * p.ad2);
+        return c01(Math.max(rim, per) + cl(p.dbpm || 0, -2, 3) / 15 + rep);
+      }
       case "glue": return c01((has(p, "G") ? 0.5 : 0) + (has(p, "S") ? 0.3 : 0) + (p.adj.pts < 16 ? 0.15 : 0) + (has(p, "D") ? 0.15 : 0));
       case "spark": return c01((p.adj.pts - 9) / 10 + (p.talent - 14) / 20);
-      case "leader": return c01((has(p, "L") ? 0.35 : 0) + Math.min(p.as, 10) / 25 + Math.min(p.fmvp, 3) * 0.1 + Math.min(p.rings, 5) * 0.04 + Math.min(p.mvp, 3) * 0.05);
+      case "leader": {
+        // Half this card's own accolades, half his career's (every card of his): leadership travels with the
+        // player, so 80s Jordan or Lakers LeBron lead like who they are, while a first title still adds to it.
+        const sc = x => (x.L ? 0.35 : 0) + Math.min(x.as, 10) / 25 + Math.min(x.fmvp, 3) * 0.1 + Math.min(x.rings, 5) * 0.04 + Math.min(x.mvp, 3) * 0.05;
+        return c01(0.5 * sc({ L: has(p, "L"), as: p.as, fmvp: p.fmvp, rings: p.rings, mvp: p.mvp }) + 0.5 * sc(career(p)));
+      }
     }
     return 0;
   }
