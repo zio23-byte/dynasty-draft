@@ -123,8 +123,8 @@
     return DD.spin(pool, L, rand);
   }
   function respinFor(DD, P, R, who, kind, rand) {
-    const pool = avail(P, R), L = lineupOf(P, R.L[who]), cur = R.turn.spin;
-    return kind === "team" ? DD.respinTeam(pool, L, cur, rand) : DD.respinEra(pool, L, cur, rand);
+    const pool = avail(P, R), L = lineupOf(P, R.L[who]), cur = R.turn.spin, seen = R.turn.seen || [cur.team + "|" + cur.era];
+    return kind === "team" ? DD.respinTeam(pool, L, cur, rand, seen) : DD.respinEra(pool, L, cur, rand, seen);
   }
   function mixSeed(str) {                                       // FNV-1a hash + avalanche: similar strings, unrelated seeds
     let h = 2166136261;
@@ -170,7 +170,7 @@
     spin(DD, P, who, now, rand) {
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || R.turn.spin) return undefined;
-        R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.n++; R.turn.deadline = now + T.anim + tPick(R); R.turn.blocked = R.turn.blocked || 0;
+        R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.seen = [R.turn.spin.team + "|" + R.turn.spin.era]; R.turn.n++; R.turn.deadline = now + T.anim + tPick(R); R.turn.blocked = R.turn.blocked || 0;
         return R;
       };
     },
@@ -178,6 +178,7 @@
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || !R.turn.spin || !(R.re[who][kind] > 0)) return undefined;
         const s = respinFor(DD, P, R, who, kind, rand); if (!s) return undefined;
+        R.turn.seen = (R.turn.seen || [R.turn.spin.team + "|" + R.turn.spin.era]).concat(s.team + "|" + s.era);
         R.re[who][kind]--; R.turn.spin = s; R.turn.n++; R.turn.kind = kind; R.turn.deadline = now + T.reAnim + tPick(R);
         return R;
       };
@@ -188,6 +189,7 @@
         R = norm(R); const who = other(by);
         if (!R || R.phase !== "draft" || R.turn.who !== who || !R.turn.spin || R.pu[by].block || R.turn.blocked) return undefined;
         const s = respinFor(DD, P, R, who, "team", rand); if (!s) return undefined;
+        R.turn.seen = (R.turn.seen || [R.turn.spin.team + "|" + R.turn.spin.era]).concat(s.team + "|" + s.era);
         R.pu[by].block = 1; R.turn.blocked = 1; R.turn.spin = s; R.turn.n++; R.turn.kind = "team"; R.turn.deadline = now + T.reAnim + tPick(R);
         say(R, `${R.players[by].name} blocked the spin`); return R;
       };
@@ -247,7 +249,7 @@
     timeout(DD, P, who, now, rand) {
       return R => {
         R = norm(R); if (!R || R.phase !== "draft" || R.turn.who !== who || now < R.turn.deadline) return undefined;
-        if (!R.turn.spin) { R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.n++; R.turn.deadline = now + T.anim + tPick(R); return R; }
+        if (!R.turn.spin) { R.turn.spin = spinFor(DD, P, R, who, rand); R.turn.seen = [R.turn.spin.team + "|" + R.turn.spin.era]; R.turn.n++; R.turn.deadline = now + T.anim + tPick(R); return R; }
         const L = lineupOf(P, R.L[who]), open = DD.open(L);
         const best = DD.pool(avail(P, R), L, R.turn.spin.team, R.turn.spin.era).sort((x, y) => y.ovr - x.ovr)[0];
         if (!best) { R.turn.spin = null; R.turn.deadline = now + tSpin(R); return R; }

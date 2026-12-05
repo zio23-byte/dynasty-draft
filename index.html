@@ -658,8 +658,8 @@ function bannerHTML() {
 function renderDraft() {
   const L = lineup(), filled = C.slots.length - DD.open(L).length;
   const cur = S.cur;
-  const canT = cur && S.re.team > 0 && DD.respinTeam(P, L, cur, () => 0);
-  const canE = cur && S.re.era > 0 && DD.respinEra(P, L, cur, () => 0);
+  const canT = cur && S.re.team > 0 && DD.respinTeam(P, L, cur, () => 0, S.seen);
+  const canE = cur && S.re.era > 0 && DD.respinEra(P, L, cur, () => 0, S.seen);
   const R = DD.rate(L);
   const sorts = [["pts","PPG"],["reb","RPG"],["ast","APG"],["stl","SPG"],["blk","BPG"]].concat(view === "detailed" ? [["ovr","Value"]] : []);
   const sortKey = S.sort || (view === "detailed" ? "ovr" : "pts");
@@ -783,7 +783,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.1";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.2";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -863,6 +863,7 @@ function syncS(R, keepCur) {
   if (R.phase === "draft") {
     const t = R.turn, mine = t.who === me;
     if (!keepCur) S.cur = t.spin || null;
+    S.seen = t.seen || null;
     S.watch = !mine; S.quota = t.left; S.dbl = mine && !!t.dbl && t.left === 2;
     const tk = R.pickNo + ":" + t.who;
     if (ONLINE.turnKey !== tk) { ONLINE.turnKey = tk; S.showCourt = !mine; }   // their turn starts: you stay on your own court
@@ -1796,6 +1797,7 @@ function animateReels(which, target, done) {
 function doSpin() {
   if (spinning || S.cur) return;
   const next = DD.spin(P, lineup(), r);
+  S.seen = [next.team + "|" + next.era];            // v1.9.2: respins this pick never go back to anything in here
   animateReels("both", next, () => { S.cur = next; S.q = ""; S.showCourt = false; render(); });
 }
 function place(slot) {
@@ -2038,8 +2040,8 @@ document.body.addEventListener("click", e => {
   }
   if (b.dataset.filt) { S.filt = b.dataset.filt; render(); return; }
   if ((b.id === "rt" && S.re.team > 0) || (b.id === "re" && S.re.era > 0)) buzz(10);
-  if (b.id === "rt" && S.re.team > 0) { const n = DD.respinTeam(P, lineup(), S.cur, r); if (n) animateReels("team", n, () => { S.cur = n; S.re.team--; S.sel = null; S.q = ""; render(); }); return; }
-  if (b.id === "re" && S.re.era > 0) { const n = DD.respinEra(P, lineup(), S.cur, r); if (n) animateReels("era", n, () => { S.cur = n; S.re.era--; S.sel = null; S.q = ""; render(); }); return; }
+  if (b.id === "rt" && S.re.team > 0) { const n = DD.respinTeam(P, lineup(), S.cur, r, S.seen); if (n) { S.seen = (S.seen || [S.cur.team + "|" + S.cur.era]).concat(n.team + "|" + n.era); } if (n) animateReels("team", n, () => { S.cur = n; S.re.team--; S.sel = null; S.q = ""; render(); }); return; }
+  if (b.id === "re" && S.re.era > 0) { const n = DD.respinEra(P, lineup(), S.cur, r, S.seen); if (n) { S.seen = (S.seen || [S.cur.team + "|" + S.cur.era]).concat(n.team + "|" + n.era); } if (n) animateReels("era", n, () => { S.cur = n; S.re.era--; S.sel = null; S.q = ""; render(); }); return; }
   if (b.id === "again" || b.id === "restart") { document.getElementById("modal").innerHTML = ""; S = fresh(S.gmode); atMenu = false; render(); window.scrollTo({ top: 0 }); return; }
   if (b.id === "sound") { SFX.on = !SFX.on; store("dd-sound", SFX.on); if (SFX.on) SFX.pop(); render(); return; }
   if (b.id === "oddsbtn") { store("dd-odds", !showOdds()); showSettings(); render(); return; }

@@ -928,12 +928,17 @@
   }
   const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
   function spin(players, lineup, r) { const c = pick(combos(players, lineup), r); return { team: c[0], era: c[1] }; }
-  function respinTeam(players, lineup, cur, r) {
-    const ts = [...new Set(combos(players, lineup).filter(c => c[1] === cur.era && c[0] !== cur.team).map(c => c[0]))];
+  // v1.9.2: seen = every "team|era" already landed on during this pick; a respin never goes back to one of them
+  // (before, only the current one was skipped, so a second era respin went straight back about 1 time in 5)
+  const notSeen = (cur, seen) => c => c[0] + "|" + c[1] !== cur.team + "|" + cur.era && !(seen && seen.includes(c[0] + "|" + c[1]));
+  function respinTeam(players, lineup, cur, r, seen) {
+    const ok = notSeen(cur, seen);
+    const ts = [...new Set(combos(players, lineup).filter(c => c[1] === cur.era && c[0] !== cur.team && ok(c)).map(c => c[0]))];
     return ts.length ? { team: pick(ts, r), era: cur.era } : null;
   }
-  function respinEra(players, lineup, cur, r) {
-    const es = combos(players, lineup).filter(c => c[0] === cur.team && c[1] !== cur.era).map(c => c[1]);
+  function respinEra(players, lineup, cur, r, seen) {
+    const ok = notSeen(cur, seen);
+    const es = combos(players, lineup).filter(c => c[0] === cur.team && c[1] !== cur.era && ok(c)).map(c => c[1]);
     return es.length ? { team: cur.team, era: pick(es, r) } : null;
   }
 
