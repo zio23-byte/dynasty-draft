@@ -198,6 +198,8 @@ h2.h{font:22px/1.1 Anton,Impact,sans-serif;margin:0 0 10px}
 .brk{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:8px 0}
 .brk .t{height:14px;background:var(--panel2);border-radius:7px;overflow:hidden}
 .brk .f{display:block;height:100%;background:var(--orange);border-radius:7px}
+.brk.neg .f{background:var(--loss)}
+.brkhint{color:var(--mute);font-size:13px;margin:-4px 0 6px}
 .brk .v{text-align:right;font:700 17px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .chem{list-style:none;margin:0;padding:0}
 .chem li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -760,6 +762,16 @@ function avgHTML(st) {
     ${st.po ? `<div class="seg two avgseg"><button type="button" data-avg="reg" aria-pressed="true">Regular season</button><button type="button" data-avg="po" aria-pressed="false">Playoffs</button></div>` : ""}
     <div data-avgt="reg">${avgTable(st.reg)}</div>${st.po ? `<div data-avgt="po" hidden>${avgTable(st.po)}</div>` : ""}</div>`;
 }
+// v1.9.8: each bar on its own scale, from nothing to about the best a drafted team reaches (measured on 4,000
+// drafts: stats 95-140, pedigree up to ~14.5, chemistry up to ~20.5, roles cap at +4). Before, every bar was a share
+// of Stats, so pedigree, chemistry and roles always looked under 10% full even when they were near the maximum.
+// Out of position is a cost: its red bar grows with the penalty (8 = full). Display only.
+const BRK_RANGE = { Stats: [95, 140], Pedigree: [0, 15], Chemistry: [0, 20], Roles: [0, 4] };
+function brkFill(n, v) {
+  if (n === "Out of position") return Math.min(100, 100 * Math.abs(v) / 8);
+  const [lo, hi] = BRK_RANGE[n] || [0, 1];
+  return Math.max(0, Math.min(100, 100 * (v - lo) / (hi - lo)));
+}
 function renderResult() {
   const L = lineup(), R = S.result.rating, sea = S.result.season, g = DD.grade(sea.wins);
   if (S.result.stats === undefined) S.result.stats = seasonAvg(L, sea, R.power, S.result.id, S.assign);   // results saved before v43
@@ -767,7 +779,6 @@ function renderResult() {
   let poTxt = "Missed the playoffs.";
   if (po) { const lr = po.rounds[po.rounds.length - 1];
     poTxt = po.champion ? `<b>NBA champions</b>, ${po.rounds.map(x => `${x.w}-${x.l}`).join(", ")} through four rounds.` : `Lost in the <b>${esc(lr.name.toLowerCase())}</b>, ${lr.w}-${lr.l}.`; }
-  const max = Math.max(R.talent, 1);
   app.innerHTML = `
   <section class="result">
     <div class="score"><div class="rec">${sea.wins}<span class="d">-</span>${sea.losses}</div>
@@ -778,8 +789,8 @@ function renderResult() {
     <div class="cols">
       <div><h2 class="h">Your lineup</h2><ul class="lu">${C.slots.map(s => { const p = L[s];
         return `<li><span class="ps">${s === "6TH" ? "6th" : s}</span><span><span class="nm">${esc(p.name)}</span><br><span class="tm">${esc(tname(p.team, p.era))} · ${p.isPrime ? "prime " + seasonLabel(p.season) : era(p.era)} · ${STATS.map(([k]) => f1(p[k])).join(" / ")}</span></span><span class="v">${f1(p.ovr)}</span></li>`; }).join("")}</ul>
-        <h2 class="h" style="margin-top:22px">Power breakdown</h2>
-        ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].concat(R.roles != null ? [["Roles", R.roles]] : []).concat(R.oop ? [["Out of position", R.oop]] : []).map(([n, v]) => `<div class="brk"><span>${n}</span><span class="t"><span class="f" style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
+        <h2 class="h" style="margin-top:22px">Power breakdown</h2><p class="brkhint">Each bar shows how close that part is to the best a team can reach${R.oop ? "; the red bar is what playing out of position costs" : ""}.</p>
+        ${[["Stats", R.talent], ["Pedigree", R.pedigree], ["Chemistry", R.chem]].concat(R.roles != null ? [["Roles", R.roles]] : []).concat(R.oop ? [["Out of position", R.oop]] : []).map(([n, v]) => `<div class="brk${v < 0 ? " neg" : ""}"><span>${n}</span><span class="t"><span class="f" style="width:${brkFill(n, v)}%"></span></span><span class="v">${v >= 0 && n !== "Stats" ? "+" : ""}${f1(v)}</span></div>`).join("")}</div>
       <div><h2 class="h">Chemistry report</h2><ul class="chem">${R.notes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul>
         ${R.roleNotes && R.roleNotes.length ? `<h2 class="h" style="margin-top:18px">Your roles</h2><ul class="chem">${R.roleNotes.map(n => `<li><b class="${n.v > 0 ? "pos-v" : n.v < 0 ? "neg-v" : ""}">${n.v > 0 ? "+" : ""}${n.v}</b><span>${esc(n.label)}</span></li>`).join("")}</ul><p class="hint">Measured against Coach's pick, which scores about zero.</p>` : ""}</div>
     </div>
@@ -799,7 +810,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.7";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.8";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
