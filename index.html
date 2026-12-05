@@ -796,7 +796,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.5";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.6";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1592,7 +1592,10 @@ function roleDelta(L, assign, k, s, eff) {
 }
 // Badge only a clear best choice: it must beat the runner-up, and beat leaving things as they are.
 // When the top choices are tied (role values cap out for star lineups), no badge rather than a random one.
-function bestBadge(opts) {
+const SLOT_ORDER = ["PG", "SG", "SF", "PF", "C", "6TH"];
+const bySlot = opts => opts.sort((a, b) => SLOT_ORDER.indexOf(a.v) - SLOT_ORDER.indexOf(b.v));   // v1.9.6: always PG to C
+function bestBadge(list) {
+  const opts = [...list].sort((a, b) => b.delta - a.delta || b.fit - a.fit);
   const top = opts[0], second = opts[1]; if (!top) return;
   if (second && top.delta - second.delta < 0.05) return;
   if (top.cur || top.delta > 0.05) top.best = "Best choice";
@@ -1604,9 +1607,10 @@ function rolePick(L, assign, attr, R, eff) {
     const clears = DD.ROLES.filter(x => x.k !== R.k && assign[x.k] === s && !DD.canHold({ [x.k]: s }, R.k, s)).map(x => x.name);
     return { v: s, main: `${slotName(s)} · ${esc(L[s].name)}`, fit: f, fitc: FITC(f), fitw: DD.fitLabel(f),
       sub: clears.length ? `Takes him off ${clears.join(" and ")}` : "", cur: cur === s, delta: roleDelta(L, assign, R.k, s, eff) };
-  }).sort((a, b) => b.delta - a.delta || b.fit - a.fit);
+  });
   bestBadge(opts);
   if (showOdds()) opts.forEach(o => { if (!o.cur) o.num = o.delta; });
+  bySlot(opts);
   opts.push({ v: "", main: "Nobody", cur: !cur });
   const label = cur && L[cur] ? `${slotName(cur)} · ${esc(L[cur].name)}` : "—";
   return pickBtn(kind + ":" + R.k, label, R.name, { kind, key: R.k, title: R.name, hint: ROLE_HINT[R.k] || "", opts });
@@ -1632,10 +1636,11 @@ function matchPick(myL, oppL, pl, t) {
     const sz = DD.sizePen(D, A) >= 0.5 ? `Size mismatch (${ftin(D.ht)} on ${ftin(A.ht)})` : "";
     return { v: x, main: `${x} · ${esc(D.name)} <small style="display:inline;color:var(--mute)">${ftin(D.ht)}</small>`, fit: s, fitc: c, fitw: w,
       sub: [sz, swap].filter(Boolean).join(" · "), delta, num: showOdds() && x !== d ? delta : null, cur: x === d };
-  }).sort((a, b) => b.delta - a.delta || b.fit - a.fit);
-  // "Best overall" = the move that helps your five matchups most once the swap is counted (staying put counts as 0),
+  });
+  // the badge goes to the move that helps your five matchups most once the swap is counted (staying put counts as 0),
   // so a great defender who leaves a bigger hole elsewhere isn't sold as the best choice
   bestBadge(opts);
+  bySlot(opts);
   const label = d && myL[d] ? `${d} · ${esc(myL[d].name)} ${ftin(myL[d].ht)}` : "—";
   return pickBtn("mt:" + t, label, `Who guards ${A.name}`, { kind: "mt", key: t, title: `Who guards ${esc(A.name)}?`,
     hint: `${ftin(A.ht)} · ${f1(A.adj.pts)} ppg. The label is how well each player guards him; the order counts who switches onto whom.`, opts });
