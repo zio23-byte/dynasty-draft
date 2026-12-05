@@ -221,10 +221,23 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .roles{display:grid;gap:6px}
 .rl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.6em;gap:8px;align-items:center;font-size:15px}
 .rl select,.mu select{min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:15px}
-@media(max-width:560px){.rl{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.rl select{grid-column:1/-1;grid-row:2}.mu{grid-template-columns:minmax(0,1fr)}.mu span{text-align:center}}
+@media(max-width:560px){.rl{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.rl select,.rl .pick{grid-column:1/-1;grid-row:2}.mu{grid-template-columns:minmax(0,1fr)}.mu span{text-align:center}}
 .autor{font-size:15px;padding:0 2px}.autor small{color:var(--mute);font-size:12px}
 .fit{font:700 12px/1.2 "Barlow Condensed",sans-serif;text-align:right;color:var(--mute)}
 .fit.great{color:var(--win)}.fit.good{color:#9be6c3}.fit.str{color:var(--gold)}.fit.poor{color:var(--loss)}
+/* v1.9.3: in-game picker (replaces the phone's own wheel for roles and matchups) */
+.pick{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px;text-align:left;color:var(--ink)}
+.pick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick i{font-style:normal;color:var(--mute);font-size:12px}
+.sheetbg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:480px;max-height:82vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));animation:sheetup .18s ease-out}
+@keyframes sheetup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sheet h3{font:24px/1.1 Anton,Impact,sans-serif;margin:0 0 2px}.sheet .sh{color:var(--mute);font-size:13px;margin:0 0 8px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;min-height:52px;margin-top:6px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#0e141d;text-align:left;color:var(--ink);font-size:15px}
+.opt[aria-pressed=true]{border-color:var(--orange);background:#1a1410}
+.opt .fit{font-size:15px}.opt small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
+.opt .best{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--win);color:#08140e;font:700 11px/1.4 "Barlow Condensed",sans-serif;vertical-align:middle}
+.sheet .shx{display:block;width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mute);font-weight:600}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -783,7 +796,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.2";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.3";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1133,7 +1146,7 @@ function renderSeries(R) {
     <h3>Matchups <small>who guards each of their players</small></h3>
     ${pl.def === "man" || pl.def === "press" ? `<div class="mus">${S5.filter(t => oppL[t]).map(t => { const A = oppL[t], d = S5.find(x => pl.match[x] === t), D = d ? myL[d] : null;
       const sp = D ? DD.sizePen(D, A) : 0;
-      return `<label class="mrow"><span><b>${t}</b>${esc(A.name)} <small style="color:var(--mute)">${ftin(A.ht)} · ${f1(A.adj.pts)} ppg · guarded by</small></span><select data-mt="${t}" aria-label="Who guards ${esc(A.name)}">${S5.filter(x => myL[x]).map(x => `<option value="${x}" ${d === x ? "selected" : ""}>${x} · ${esc(myL[x].name)} ${ftin(myL[x].ht)}</option>`).join("")}</select>${sp >= 0.5 ? `<em>Size mismatch: ${ftin(D.ht)} ${esc(D.name.split(" ").slice(-1)[0])} on ${ftin(A.ht)} ${esc(A.name.split(" ").slice(-1)[0])}</em>` : ""}</label>`; }).join("")}</div>`
+      return `<label class="mrow"><span><b>${t}</b>${esc(A.name)} <small style="color:var(--mute)">${ftin(A.ht)} · ${f1(A.adj.pts)} ppg · guarded by</small></span>${matchPick(myL, oppL, pl, t)}${sp >= 0.5 ? `<em>Size mismatch: ${ftin(D.ht)} ${esc(D.name.split(" ").slice(-1)[0])} on ${ftin(A.ht)} ${esc(A.name.split(" ").slice(-1)[0])}</em>` : ""}</label>`; }).join("")}</div>`
       : `<p class="hint">${pl.def === "zone" ? "In a zone" : "When you switch everything"}, nobody has a fixed man, so matchups don't apply.</p>`}
     <h3>Pace</h3>
     <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}</button>`).join("")}</div>
@@ -1561,13 +1574,88 @@ const SCHEME_HELP = {
   press: "Pressure the ball full-court. Great with quick perimeter defenders against shaky ball-handlers, but it tires your team after a couple of games.",
   switch: "Switch every screen. Needs players who can guard several positions; dominant post scorers and isolation stars hunt the mismatches."
 };
+// v1.9.3: in-game picker. Each trigger button registers its options here at render time; tapping it opens a bottom
+// sheet with every choice and its fit, so you don't have to try players one by one. Display only: choosing runs the
+// same code the old dropdowns did.
+const PICK = {};
+const slotName = s => (s === "6TH" ? "6th" : s);
+function pickBtn(id, label, aria, spec) {
+  PICK[id] = spec;
+  return `<button type="button" class="pick" data-pick="${esc(id)}" aria-haspopup="dialog" aria-label="${esc(aria)}"><span>${label}</span><i aria-hidden="true">▾</i></button>`;
+}
+function rolePick(L, assign, attr, R) {
+  const kind = attr.replace("data-", ""), cur = assign[R.k];
+  const opts = C.slots.filter(s => L[s] && (!R.bench || s === "6TH")).map(s => {
+    const f = DD.roleFit(R.k, L[s]);
+    const clears = DD.ROLES.filter(x => x.k !== R.k && assign[x.k] === s && !DD.canHold({ [x.k]: s }, R.k, s)).map(x => x.name);
+    return { v: s, main: `${slotName(s)} · ${esc(L[s].name)}`, fit: f, fitc: FITC(f), fitw: DD.fitLabel(f),
+      sub: clears.length ? `Takes him off ${clears.join(" and ")}` : "", cur: cur === s };
+  }).sort((a, b) => b.fit - a.fit);
+  if (opts.length && opts[0].fit > 0) opts[0].best = true;
+  opts.push({ v: "", main: "Nobody", cur: !cur });
+  const label = cur && L[cur] ? `${slotName(cur)} · ${esc(L[cur].name)}` : "—";
+  return pickBtn(kind + ":" + R.k, label, R.name, { kind, key: R.k, title: R.name, hint: ROLE_HINT[R.k] || "", opts });
+}
+const ROLE_HINT = {
+  scorer: "Your go-to scorer: big scorers and isolation players fit best.",
+  second: "The No. 2 scorer: good scorers and shooters fit best.",
+  fg: "Runs the offence: passers and ball-handlers fit best. Can also be your primary scorer, second option or glue guy.",
+  anchor: "The centre of your defence: rim protectors and All-Defense stoppers fit best.",
+  glue: "Does the little things and spaces the floor: glue guys, shooters and defenders who don't need the ball.",
+  leader: "Leadership travels: MVPs, Finals MVPs and champions fit best. Stacks with any other role."
+};
+// Matchup picker for their player t: each of your starters, how well he'd guard him, and who moves if you swap.
+const MU_FIT = x => (x >= 0.35 ? ["Great", "great"] : x >= -0.1 ? ["Good", "good"] : x >= -0.8 ? ["Stretch", "str"] : ["Poor", "poor"]);
+function matchPick(myL, oppL, pl, t) {
+  const S5 = ["PG", "SG", "SF", "PF", "C"], A = oppL[t], d = S5.find(x => pl.match[x] === t), mult = pl.def === "press" ? 0.7 : 1;
+  const sc = (D, X) => (D && X ? DD.matchupScore(myL, D, X) : 0);
+  const opts = S5.filter(x => myL[x]).map(x => {
+    const D = myL[x], s = sc(D, A), [w, c] = MU_FIT(s), was = pl.match[x] ? oppL[pl.match[x]] : null;
+    const swap = d && x !== d && was ? `${esc(last(myL[d].name))} switches onto ${esc(last(was.name))}` : "";
+    // matchups part only, in power points (the same 1.8 coach weight as everything else in the plan)
+    const delta = x === d ? 0 : 1.8 * mult * ((s + (was && d ? sc(myL[d], was) : 0)) - ((d ? sc(myL[d], A) : 0) + (was ? sc(D, was) : 0)));
+    const sz = DD.sizePen(D, A) >= 0.5 ? `Size mismatch (${ftin(D.ht)} on ${ftin(A.ht)})` : "";
+    return { v: x, main: `${x} · ${esc(D.name)} <small style="display:inline;color:var(--mute)">${ftin(D.ht)}</small>`, fit: s, fitc: c, fitw: w,
+      sub: [sz, swap].filter(Boolean).join(" · "), delta, num: showOdds() && x !== d ? delta : null, cur: x === d };
+  }).sort((a, b) => b.delta - a.delta || b.fit - a.fit);
+  // "Best overall" = the move that helps your five matchups most once the swap is counted (staying put counts as 0),
+  // so a great defender who leaves a bigger hole elsewhere isn't sold as the best choice
+  if (opts.length) { const top = opts[0].delta > 0.05 ? opts[0] : opts.find(o => o.cur) || opts[0]; top.best = "Best overall"; }
+  const label = d && myL[d] ? `${d} · ${esc(myL[d].name)} ${ftin(myL[d].ht)}` : "—";
+  return pickBtn("mt:" + t, label, `Who guards ${A.name}`, { kind: "mt", key: t, title: `Who guards ${esc(A.name)}?`,
+    hint: `${ftin(A.ht)} · ${f1(A.adj.pts)} ppg. The label is how well each player guards him; the order counts who switches onto whom.`, opts });
+}
+function openPicker(id, trigger) {
+  const P0 = PICK[id]; if (!P0) return;
+  const root = document.createElement("div");
+  root.className = "sheetbg";
+  root.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sht"><h3 id="sht">${P0.title}</h3>${P0.hint ? `<p class="sh">${P0.hint}</p>` : ""}
+    ${P0.opts.map((o, i) => `<button type="button" class="opt" data-popt="${i}" aria-pressed="${!!o.cur}"><span>${o.main}${o.best ? `<span class="best">${o.best === true ? "Best fit" : o.best}</span>` : ""}</span>
+      <span class="fit ${o.fitc || ""}">${o.fitw || ""}${o.num != null ? ` <small style="display:inline">${o.num > 0 ? "+" : ""}${o.num.toFixed(1)}</small>` : ""}</span>${o.sub ? `<small>${o.sub}</small>` : ""}</button>`).join("")}
+    <button type="button" class="shx">Close</button></div>`;
+  const close = () => { root.remove(); document.removeEventListener("keydown", esc_); if (trigger && trigger.isConnected) trigger.focus(); };
+  const esc_ = e => { if (e.key === "Escape") close(); };
+  root.addEventListener("click", e => {
+    e.stopPropagation();
+    const o = e.target.closest("[data-popt]");
+    if (o) { const v = P0.opts[+o.dataset.popt].v; root.remove(); document.removeEventListener("keydown", esc_); applyPick(P0.kind, P0.key, v); return; }
+    if (e.target === root || e.target.closest(".shx")) close();
+  });
+  document.addEventListener("keydown", esc_);
+  document.body.appendChild(root);
+  const first = root.querySelector('.opt[aria-pressed="true"]') || root.querySelector(".opt"); if (first) first.focus();
+}
+function applyPick(kind, key, v) {
+  if (kind === "arole") { setRole(curPlan().assign, key, v); SFX.pop(); planChanged(); return; }
+  if (kind === "crole") { setRole(S.assign, key, v); SFX.pop(); render(); return; }
+  if (kind === "mt" && v) { curPlan().match = DD.putOn(curPlan().match, v, key); SFX.pop(); planChanged(); }
+}
 function rolesHTML(L, assign, attr) {
-  const opts = (bench, cur) => `<option value="">—</option>` + C.slots.filter(s => L[s] && (!bench || s === "6TH")).map(s => `<option value="${s}" ${cur === s ? "selected" : ""}>${s === "6TH" ? "6th" : s} · ${esc(L[s].name)}</option>`).join("");
   return `<div class="roles">${DD.ROLES.map(R => {
     if (R.auto) { const p6 = L["6TH"], f6 = p6 ? DD.roleFit(R.k, p6) : null;
       return `<div class="rl"><span>${R.name}</span><span class="autor">${p6 ? esc(p6.name) : "—"} <small>(whoever is sixth man)</small></span><span class="fit ${f6 == null ? "" : FITC(f6)}">${f6 == null ? "" : DD.fitLabel(f6)}</span></div>`; }
     const cur = assign[R.k], f = cur ? DD.roleFit(R.k, L[cur]) : null;
-    return `<label class="rl"><span>${R.name}</span><select ${attr}="${R.k}" aria-label="${R.name}">${opts(R.bench, cur)}</select><span class="fit ${f == null ? "" : FITC(f)}">${f == null ? "" : DD.fitLabel(f)}</span></label>`; }).join("")}</div>`;
+    return `<label class="rl"><span>${R.name}</span>${rolePick(L, assign, attr, R)}<span class="fit ${f == null ? "" : FITC(f)}">${f == null ? "" : DD.fitLabel(f)}</span></label>`; }).join("")}</div>`;
 }
 function scoutHTML(o, me) {
   const op = DD.profile(o.L), my = DD.profile(me), out = [], ln = p => esc(last(p.name));
@@ -1588,15 +1676,30 @@ function scoutHTML(o, me) {
 // the Gauntlet, power effect vs their roster online) only with "Show coaching odds and numbers" on.
 const OFF_SHORT = { bal: "Balanced", iso: "Iso", paint: "Paint", shoot: "Shooting", motion: "Motion" };
 const HELP_SHORT = { bal: "Balanced", paint: "Pack paint", line: "Off the line", double: "Double star" };
+const OFF_HELP = {
+  bal: "No special focus: take what the defence gives you.",
+  iso: "Give your star the ball and let him go one-on-one.",
+  paint: "Attack the basket with post-ups and drives.",
+  shoot: "Spread the floor and fire threes.",
+  motion: "Keep the ball moving with passing and cutting, so everyone gets involved."
+};
+const HELP_HELP = {
+  bal: "Normal help: no extra focus, nothing given up.",
+  paint: "Sag into the lane to wall off drives and post-ups. Stops Paint, but leaves their shooters open.",
+  line: "Close out hard on shooters and chase them off the three-point line. Stops Shooting, but opens the paint.",
+  double: "Send two defenders at their best scorer. Stops Iso, but someone else is left open, so Motion beats it."
+};
 const fitWord = f => f >= 0.7 ? "Great" : f >= 0.45 ? "Good" : f >= 0.25 ? "Stretch" : "Poor";
 function styleHTML(myL, pl, oppL, dl) {
   const F = DD.styleFits(myL, pl.assign), T = DD.styleFits(oppL, null), off = pl.off || "bal", help = pl.help || "bal";
   const fits = X => ["iso", "paint", "shoot", "motion"].map(k => `<span>${OFF_SHORT[k]} <b class="fw-${fitWord(X[k]).toLowerCase()}">${fitWord(X[k])}</b></span>`).join("");
   return `<h3>Offence</h3>
     <div class="seg five">${Object.keys(OFF_SHORT).map(k => `<button type="button" data-off="${k}" aria-pressed="${off === k}">${OFF_SHORT[k]}${dl("off:" + k)}</button>`).join("")}</div>
+    <p class="hint">${OFF_HELP[off]}</p>
     <p class="fits"><small>Your fit</small>${fits(F)}</p>
     <h3>Help defence</h3>
     <div class="seg">${Object.keys(HELP_SHORT).map(k => `<button type="button" data-help="${k}" aria-pressed="${help === k}">${HELP_SHORT[k]}${dl("help:" + k)}</button>`).join("")}</div>
+    <p class="hint">${HELP_HELP[help]}</p>
     <p class="fits"><small>Their attack</small>${fits(T)}</p>`;
 }
 // Online numbers: power effect of each choice against their roster, assuming a balanced plan on their side (their real
@@ -1634,7 +1737,7 @@ function planHTML() {
     <h3>Matchups <small>who guards each of their players</small></h3>
     ${pl.def === "man" || pl.def === "press" ? `<div class="mus">${S5.filter(t => o.L[t]).map(t => { const A = o.L[t], d = S5.find(x => pl.match[x] === t), D = d ? me[d] : null;
       const sp = D ? DD.sizePen(D, A) : 0;
-      return `<label class="mrow"><span><b>${t}</b>${esc(A.name)} <small style="color:var(--mute)">${ftin(A.ht)} · ${f1(A.adj.pts)} ppg · guarded by</small></span><select data-mt="${t}" aria-label="Who guards ${esc(A.name)}">${S5.filter(x => me[x]).map(x => `<option value="${x}" ${d === x ? "selected" : ""}>${x} · ${esc(me[x].name)} ${ftin(me[x].ht)}</option>`).join("")}</select>${sp >= 0.5 ? `<em>Size mismatch: ${ftin(D.ht)} ${esc(D.name.split(" ").slice(-1)[0])} on ${ftin(A.ht)} ${esc(A.name.split(" ").slice(-1)[0])}</em>` : ""}</label>`; }).join("")}</div>`
+      return `<label class="mrow"><span><b>${t}</b>${esc(A.name)} <small style="color:var(--mute)">${ftin(A.ht)} · ${f1(A.adj.pts)} ppg · guarded by</small></span>${matchPick(me, o.L, pl, t)}${sp >= 0.5 ? `<em>Size mismatch: ${ftin(D.ht)} ${esc(D.name.split(" ").slice(-1)[0])} on ${ftin(A.ht)} ${esc(A.name.split(" ").slice(-1)[0])}</em>` : ""}</label>`; }).join("")}</div>`
       : `<p class="hint">${pl.def === "zone" ? "In a zone" : "When you switch everything"}, nobody has a fixed man, so matchups don't apply. Your matchups are kept for when you go back to man or press.</p>`}
     <h3>Pace</h3>
     <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}${dl("pace:" + k)}</button>`).join("")}</div>
@@ -1864,6 +1967,7 @@ function showInfo() {
 
 document.body.addEventListener("click", e => {
   const b = e.target.closest("button, .modal"); if (!b || spinning) return;
+  if (b.dataset.pick) { SFX.pop(); openPicker(b.dataset.pick, b); return; }
   const act = b.dataset.act;
   if (act === "close") { if (e.target === b || b.tagName === "BUTTON") document.getElementById("modal").innerHTML = ""; return; }
   if (act === "info") { showInfo(); return; }

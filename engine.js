@@ -618,6 +618,12 @@
   }
   // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
   // press = consecutive games already pressed (fatigue builds after two).
+  // v1.9.3 (display): how well defender D guards their player A, the same per-matchup number planEffect adds up
+  function matchupScore(myL, D, A) {
+    if (!D || !A) return 0;
+    const threat = cl((A.adj.pts - 12) / 14, 0.2, 1.3);
+    return 0.5 * (dsc(D) - prof(myL).avgD) * threat - sizeCost(D, A, threat);
+  }
   function planEffect(myL, plan, oppL, press, oppAssign, oppPlan) {
     const me = prof(myL), op = prof(oppL), parts = {};
     let sc = 0;
@@ -944,6 +950,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, OFFENCES, HELPS, styleRaw, styleFits, offEffect, coachStyle, canHold, playDuel, adjustAfterLoss, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, OFFENCES, HELPS, styleRaw, styleFits, offEffect, coachStyle, canHold, playDuel, adjustAfterLoss, matchupScore, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);
