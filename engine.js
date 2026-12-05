@@ -10,7 +10,7 @@
     benchWeight: 0.4,                   // 6th man counts at 40%
     pedigreeWeight: 0.6,
     chemModel: 2,                       // 2 = role coverage graded against real NBA rosters (see chemistry())
-    league: { mean: 97.4, sd: 5, k: 22, kLow: 10, cap: 0.99 } // fitted to 13 real teams from the 72-win Bulls to the 11-win 92-93 Mavericks (avg error ~5 wins); 97 -> 97.4 in v1.8.1 to offset the higher accolade weights
+    league: { mean: 98.4, sd: 5, k: 22, kLow: 10, cap: 0.99 } // fitted to 13 real teams from the 72-win Bulls to the 11-win 92-93 Mavericks (avg error ~5 wins); 97 -> 97.4 in v1.8.1 (accolade weights) -> 98.4 in v1.8.2 (peak-weighted cards, height in size checks)
   };
   const ERAS = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   // Reference only: decade pace averages. Real per-season pace is applied in tools/build_players.py.
@@ -220,6 +220,51 @@
     }
     return best;
   }
+  // v1.8.2: franchise All-Time teams are hand-picked from the usual fan consensus (PG, SG, SF, PF, C, sixth man), each
+  // player's best card with that franchise. The value formula is great for single cards but sometimes built lineups no
+  // fan would (Giddey over Rose, Grant over Rodman). Franchises include their earlier cities (Sonics in OKC, Buffalo
+  // Braves in LAC, ABA Nets in BKN...). Any missing name falls back to the formula lineup.
+  const ALLTIME = {
+    ATL: ["Trae Young", "Lou Hudson", "Dominique Wilkins", "Bob Pettit", "Dikembe Mutombo", "Al Horford"],
+    BKN: ["Jason Kidd", "Vince Carter", "Julius Erving", "Buck Williams", "Brook Lopez", "Derrick Coleman"],
+    BOS: ["Jo Jo White", "John Havlicek", "Larry Bird", "Kevin McHale", "Bill Russell", "Paul Pierce"],
+    CHA: ["Kemba Walker", "LaMelo Ball", "Glen Rice", "Larry Johnson", "Alonzo Mourning", "Dell Curry"],
+    CHI: ["Derrick Rose", "Michael Jordan", "Scottie Pippen", "Dennis Rodman", "Artis Gilmore", "Joakim Noah"],
+    CLE: ["Kyrie Irving", "Donovan Mitchell", "LeBron James", "Larry Nance", "Brad Daugherty", "Mark Price"],
+    DAL: ["Jason Kidd", "Luka Dončić", "Mark Aguirre", "Dirk Nowitzki", "Tyson Chandler", "Jason Terry"],
+    DEN: ["Jamal Murray", "David Thompson", "Alex English", "Carmelo Anthony", "Nikola Jokić", "Dan Issel"],
+    DET: ["Isiah Thomas", "Joe Dumars", "Grant Hill", "Ben Wallace", "Bob Lanier", "Chauncey Billups"],
+    GSW: ["Stephen Curry", "Klay Thompson", "Rick Barry", "Draymond Green", "Wilt Chamberlain", "Kevin Durant"],
+    HOU: ["James Harden", "Clyde Drexler", "Tracy McGrady", "Moses Malone", "Hakeem Olajuwon", "Yao Ming"],
+    IND: ["Tyrese Haliburton", "Reggie Miller", "Paul George", "George McGinnis", "Mel Daniels", "Jermaine O'Neal"],
+    LAC: ["Chris Paul", "World B. Free", "Kawhi Leonard", "Blake Griffin", "Bob McAdoo", "Elton Brand"],
+    LAL: ["Magic Johnson", "Kobe Bryant", "Elgin Baylor", "Kareem Abdul-Jabbar", "Shaquille O'Neal", "Jerry West"],
+    MEM: ["Mike Conley", "Ja Morant", "Shareef Abdur-Rahim", "Zach Randolph", "Marc Gasol", "Pau Gasol"],
+    MIA: ["Tim Hardaway", "Dwyane Wade", "LeBron James", "Chris Bosh", "Alonzo Mourning", "Jimmy Butler"],
+    MIL: ["Oscar Robertson", "Sidney Moncrief", "Marques Johnson", "Giannis Antetokounmpo", "Kareem Abdul-Jabbar", "Ray Allen"],
+    MIN: ["Terrell Brandon", "Anthony Edwards", "Tom Gugliotta", "Kevin Garnett", "Karl-Anthony Towns", "Kevin Love"],
+    NOP: ["Chris Paul", "Jrue Holiday", "Brandon Ingram", "David West", "Anthony Davis", "Zion Williamson"],
+    NYK: ["Walt Frazier", "Earl Monroe", "Carmelo Anthony", "Willis Reed", "Patrick Ewing", "Jalen Brunson"],
+    OKC: ["Gary Payton", "Shai Gilgeous-Alexander", "Kevin Durant", "Shawn Kemp", "Jack Sikma", "Russell Westbrook"],
+    ORL: ["Anfernee Hardaway", "Tracy McGrady", "Hedo Türkoğlu", "Rashard Lewis", "Shaquille O'Neal", "Dwight Howard"],
+    PHI: ["Allen Iverson", "Hal Greer", "Julius Erving", "Charles Barkley", "Wilt Chamberlain", "Moses Malone"],
+    PHX: ["Steve Nash", "Devin Booker", "Shawn Marion", "Charles Barkley", "Amar'e Stoudemire", "Kevin Johnson"],
+    POR: ["Damian Lillard", "Clyde Drexler", "Brandon Roy", "LaMarcus Aldridge", "Bill Walton", "Terry Porter"],
+    SAC: ["Oscar Robertson", "Mitch Richmond", "Peja Stojaković", "Chris Webber", "Jerry Lucas", "Tiny Archibald"],
+    SAS: ["Tony Parker", "George Gervin", "Kawhi Leonard", "Tim Duncan", "David Robinson", "Manu Ginóbili"],
+    TOR: ["Kyle Lowry", "Vince Carter", "Kawhi Leonard", "Pascal Siakam", "Chris Bosh", "DeMar DeRozan"],
+    UTA: ["John Stockton", "Donovan Mitchell", "Adrian Dantley", "Karl Malone", "Rudy Gobert", "Pete Maravich"],
+    WAS: ["John Wall", "Gilbert Arenas", "Antawn Jamison", "Elvin Hayes", "Wes Unseld", "Walt Bellamy"]
+  };
+  function allTimeLineup(team, ps) {
+    const names = ALLTIME[team]; if (!names) return null;
+    const L = {};
+    for (let i = 0; i < 6; i++) {
+      let b = null; for (const p of ps) if (p.name === names[i] && (!b || p.ovr > b.ovr)) b = p;
+      if (!b) return null; L[CONFIG.slots[i]] = b;
+    }
+    return L;
+  }
   // One card per player (his best) so an all-time team can't field two Jordans
   const uniq = ps => { const m = new Map(); for (const p of ps) if (!p.isPrime && (!m.has(p.pid) || m.get(p.pid).ovr < p.ovr)) m.set(p.pid, p); return [...m.values()]; };
   let OPP = null;
@@ -233,7 +278,8 @@
       (byE.get(p.era) || byE.set(p.era, []).get(p.era)).push(p); }
     const push = (o, ps) => { const L = bestLineup(ps); if (L && Object.keys(L).length === 6) out.push({ ...o, L, power: rate(L).power }); };
     for (const [k, ps] of byTE) { const [t, e] = k.split("|"); push({ id: "fd:" + k, kind: "team-decade", team: t, era: +e }, ps); }
-    for (const [t, ps] of byT) push({ id: "fa:" + t, kind: "all-time", team: t }, uniq(ps));
+    for (const [t, ps] of byT) { const o = { id: "fa:" + t, kind: "all-time", team: t }, L = allTimeLineup(t, ps);
+      if (L) out.push({ ...o, L, power: rate(L).power }); else push(o, uniq(ps)); }
     for (const [e, ps] of byE) push({ id: "da:" + e, kind: "decade", era: e }, uniq(ps));
     const find = (n, t, e) => players.find(p => !p.isPrime && p.name === n && p.team === t && p.era === e);
     for (const [name, list] of Object.entries(USA)) push({ id: "usa:" + name, kind: "usa", name }, list.map(x => find(...x)).filter(Boolean));
@@ -244,8 +290,10 @@
   const GAUNTLET = [
     { name: "First round", pick: o => o.filter(x => x.kind === "team-decade").slice(-160, -80) },
     { name: "Second round", pick: o => o.filter(x => x.kind === "team-decade").slice(-80) },
-    { name: "Conference finals", pick: o => big(o).slice(6, 22) },
-    { name: "Finals", pick: o => big(o).slice(22, -5) },
+    // v1.8.2: the hand-picked All-Time teams are ~4.5 power weaker on average than the formula's, so the Conference
+    // finals now start 12 teams up (was 6) to keep the same difficulty (avg power 144.0 vs 145.2 before; Finals 156.8 vs 157.3)
+    { name: "Conference finals", pick: o => big(o).slice(12, 24) },
+    { name: "Finals", pick: o => big(o).slice(24, -5) },
     { name: "Legends", pick: o => big(o).slice(-5) }
   ];
   function gauntletPool(players, rung) { return GAUNTLET[rung].pick(opponents(players)); }
@@ -412,11 +460,18 @@
     if (!dir) dir = slotDir(p, s).dir;
     const S = has(p, "S") ? 1 : 0, D = has(p, "D") ? 1 : 0, a = p.adj;
     const bigSkill = has(p, "B") || has(p, "R") ? 1 : 0;
-    if (dir === "up") switch (s) {                      // size
-      case "SG": return c01(0.5 * S + (a.pts - 14) / 12 + 0.2 * D);
-      case "SF": return c01((a.reb - 4) / 3 + 0.25 * D);
-      case "PF": return c01((a.reb - 5.5) / 3.5 + 0.3 * bigSkill);
-      case "C": return c01(0.5 * (a.reb - 7.5) / 3 + 0.5 * (blkOf(p) - 0.8) / 1.2 + 0.3 * (has(p, "R") ? 1 : 0));
+    if (dir === "up") {                                 // size
+      let k = 0;
+      switch (s) {
+        case "SG": k = c01(0.5 * S + (a.pts - 14) / 12 + 0.2 * D); break;
+        case "SF": k = c01((a.reb - 4) / 3 + 0.25 * D); break;
+        case "PF": k = c01((a.reb - 5.5) / 3.5 + 0.3 * bigSkill); break;
+        case "C": k = c01(0.5 * (a.reb - 7.5) / 3 + 0.5 * (blkOf(p) - 0.8) / 1.2 + 0.3 * (has(p, "R") ? 1 : 0)); break;
+      }
+      // v1.8.2: real height counts as half of the size check (never lowers it). Typical heights SG 6'5", SF 6'7",
+      // PF 6'9", C 6'11"; credit starts 4 inches under that and is full 2 inches over. Magic (6'9") at C: -3.5 -> -3.1.
+      if (p.ht) { const typ = { SG: 77, SF: 79, PF: 81, C: 83 }[s]; if (typ) k = Math.max(k, 0.5 * k + 0.5 * c01((p.ht - typ + 4) / 6)); }
+      return k;
     } else switch (s) {                                 // guard skills
       case "PG": return c01((a.ast - 4.5) / 3.5 + (has(p, "P") ? 0.2 : 0));
       case "SG": return c01(0.4 * S + (a.pts - 14) / 16 + 0.2 * D + (a.ast - 3) / 6);

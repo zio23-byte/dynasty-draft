@@ -136,27 +136,32 @@
 
   const ONL = {
     T, SLOTS, other, newCode, norm, lineupOf, avail, takenPids,
-    create(code, uid, name) {
+    // ver = the app version (APP_VERSION). Both phones must run the same one: different versions can simulate the
+    // same game differently, so start() refuses until they match (v1.8.2). Rooms from older apps have no ver.
+    create(code, uid, name, ver) {
       // a code can be reused once its old game has finished or gone stale (6 hours)
-      return R => R && !(R.phase === "done" || R.phase === "left" || Date.now() - (R.at || 0) > 6 * 3600e3) ? undefined : { v: 1, code, at: Date.now(), phase: "lobby", players: { a: { uid, name } }, L: { a: {}, b: {} },
+      return R => R && !(R.phase === "done" || R.phase === "left" || Date.now() - (R.at || 0) > 6 * 3600e3) ? undefined : { v: 1, code, at: Date.now(), phase: "lobby", players: { a: { uid, name, ver: ver || null } }, L: { a: {}, b: {} },
         re: { a: { team: 3, era: 3 }, b: { team: 3, era: 3 } }, pu: {}, seq: [], log: [], cfg: { coach: true } };
     },
-    join(uid, name) {
+    join(uid, name, ver) {
       return R => {
         R = norm(R); if (!R) return undefined;
         if (R.players.a && R.players.a.uid === uid) return undefined;          // already the host
         if (R.players.b && R.players.b.uid !== uid) return undefined;          // room full
         if (R.players.b && R.players.b.uid === uid) return undefined;          // already joined
-        R.players.b = { uid, name }; say(R, `${name} joined`); return R;
+        R.players.b = { uid, name, ver: ver || null }; say(R, `${name} joined`); return R;
       };
     },
+    // A player who refreshed onto a newer version updates the version shown in the lobby
+    setVer(who, ver) { return R => { R = norm(R); if (!R || R.phase !== "lobby" || !R.players[who] || R.players[who].ver === ver) return undefined; R.players[who].ver = ver; return R; }; },
+    sameVer(R) { return !!(R && R.players.a && R.players.b && R.players.a.ver && R.players.a.ver === R.players.b.ver); },
     // Host's choice in the lobby: coach every game, or let the teams play it out on Coach's pick
     setCoach(on) { return R => { R = norm(R); if (!R || R.phase !== "lobby") return undefined; R.cfg.coach = !!on; return R; }; },
     // Host's choice in the lobby: pick time, plan time before game 1, plan time between games (seconds, from the presets)
     setTimer(k, v) { return R => { R = norm(R); v = +v; if (!R || R.phase !== "lobby" || !TIMER_CHOICES[k] || !TIMER_CHOICES[k].includes(v)) return undefined; R.cfg[k] = v; return R; }; },
     start(now, rand) {
       return R => {
-        R = norm(R); if (!R || R.phase !== "lobby" || !R.players.b) return undefined;
+        R = norm(R); if (!R || R.phase !== "lobby" || !R.players.b || !ONL.sameVer(R)) return undefined;
         R.first = rand() < 0.5 ? "a" : "b"; R.seq = snake(R.first); R.phase = "draft"; R.pickNo = 0;
         R.turn = { who: R.seq[0], spin: null, n: 0, left: 1, deadline: now + tSpin(R) };
         say(R, `${R.players[R.first].name} picks first`); return R;

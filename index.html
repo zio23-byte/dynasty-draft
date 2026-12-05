@@ -130,8 +130,12 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .more{grid-column:1/-1;display:grid;gap:6px;margin-top:4px}
 .adv{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 14px/1.3 "Barlow Condensed",sans-serif;color:var(--mute)}
 .adv b{color:var(--ink)}
-.row .hw{font:600 14px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);margin-top:1px}
-.row .hw b{color:var(--ink);font-weight:700;margin-right:5px}
+.row .hw{font:700 14px/1.2 "Barlow Condensed",sans-serif;color:var(--ink);margin-top:1px}
+.row .hw b{font-weight:700;margin-right:5px}
+.hofcode{width:100%;min-height:110px;margin:8px 0 10px;padding:10px;border-radius:10px;border:1px solid var(--line, #ffffff22);background:#0006;color:var(--ink);font:12px/1.3 ui-monospace,monospace;word-break:break-all;resize:vertical}
+.filebtn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.verwarn{margin:8px 0 0;padding:9px 12px;border-radius:10px;background:#ff5a5f1f;color:#ffb4b6;font-size:14px;text-align:center}
+.who .vold{color:#ff8a8d;font-weight:700}
 .tags{display:flex;flex-wrap:wrap;gap:5px}
 .tag{font:600 13px/1 "Barlow Condensed",sans-serif;padding:5px 8px;border-radius:999px;background:var(--panel2);white-space:nowrap}
 .tag.hof{background:#f2c14e22;color:var(--gold)}
@@ -774,7 +778,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.8.1";                       // keep in step with sw.js
+const APP_VERSION = "v1.8.2";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -817,6 +821,8 @@ function onRoom(raw) {
     }
   }
   if (prev && prev.phase === "lobby" && R.phase === "draft") { SFX.lever(); buzz(20, 2); }
+  if (R.phase === "lobby" && R.players[ONLINE.me] && R.players[ONLINE.me].ver !== APP_VERSION && ONLINE.verSent !== R.code + APP_VERSION) {
+    ONLINE.verSent = R.code + APP_VERSION; act(ONL.setVer(ONLINE.me, APP_VERSION)); }   // refreshed onto a new version
   if (R.phase === "lobby") { ONLINE.planGame = -1; ONLINE.plan = null; if (ONLINE.view && S === ONLINE.ui && Object.keys(S.ids).length) Object.assign(S, onlineState()); }
   if (R.phase === "draft" && (!prev || !prev.turn || prev.turn.who !== R.turn.who || prev.pickNo !== R.pickNo) && R.turn.who === ONLINE.me) { SFX.ding(); buzz(30, 2); }
   if (!ONLINE.view) return;
@@ -1044,15 +1050,17 @@ function renderLobby(R) {
     <p class="sub" style="margin:10px 0 0">Game code</p><div class="bigcode">${esc(R.code)}</div>
     <div class="row2"><button class="cta alt" id="oshare" type="button" data-link="${esc(link)}">Share link</button><button class="ghost" id="ocopy" type="button" data-code="${esc(R.code)}">Copy code</button></div>
     ${R.players.b ? tallyHTML(R) : ""}
-    <div class="who"><div>${esc(R.players.a.name)} <small>(host)</small></div><div>${R.players.b ? esc(R.players.b.name) : `<span style="color:var(--mute)">Waiting for a friend to join…</span>`}</div></div>
+    <div class="who"><div>${esc(R.players.a.name)} <small>(host) ${verTag(R.players.a)}</small></div><div>${R.players.b ? `${esc(R.players.b.name)} <small>${verTag(R.players.b)}</small>` : `<span style="color:var(--mute)">Waiting for a friend to join…</span>`}</div></div>
+    ${R.players.b && !ONL.sameVer(R) ? `<p class="verwarn" role="alert">Different versions. Whoever is behind: close and reopen the app (or refresh the page) to update. The draft can start once both match.</p>` : ""}
     <div class="cfgrow"><span>Coaching between games:</span>${host ? `<div class="seg two" style="min-width:200px"><button type="button" id="ocfgon" aria-pressed="${R.cfg.coach !== false}">On</button><button type="button" id="ocfgoff" aria-pressed="${R.cfg.coach === false}">Off</button></div>` : `<b>${R.cfg.coach !== false ? "On" : "Off"}</b>`}</div>
     <p class="sub" style="margin-top:0">${R.cfg.coach !== false ? "Set a secret game plan before every game." : "No planning: both teams play on Coach's pick, game after game."}</p>
     ${timersHTML(R, host)}
-    ${host ? `<div class="row2"><button class="cta" id="ostart" type="button" ${R.players.b ? "" : "disabled"}>Start the draft</button></div>` : `<p class="sub">Waiting for ${esc(R.players.a.name)} to start the draft.</p>`}
+    ${host ? `<div class="row2"><button class="cta" id="ostart" type="button" ${R.players.b && ONL.sameVer(R) ? "" : "disabled"}>Start the draft</button></div>` : `<p class="sub">Waiting for ${esc(R.players.a.name)} to start the draft.</p>`}
     <p class="sub">A coin flip decides who picks first; the second picker gets home court.</p>
     <div class="row2"><button class="ghost" id="oleave" type="button">Leave</button></div>
   </section>`;
 }
+const verTag = pl => `<span class="${pl.ver === APP_VERSION ? "" : "vold"}">${pl.ver ? esc(pl.ver) : "older version"}</span>`;
 // Lobby timers: the host picks from presets; the guest sees what was picked. Coaching times only when coaching is on.
 function timersHTML(R, host) {
   const CH = ONL.TIMER_CHOICES, DF = ONL.TIMER_DEFAULTS, coach = R.cfg.coach !== false;
@@ -1154,7 +1162,7 @@ function onlineClick(b, act_) {
     const name = (document.getElementById("oname").value || "").trim().slice(0, 16) || "Player 1"; store("dd-name", name);
     (async () => {
       try { const uid = await NET.connect();
-        for (let i = 0; i < 6; i++) { const c = ONL.newCode(); const res = await NET.backend.txn(c, ONL.create(c, uid, name)); if (res.ok) { await watchRoom(c, "a"); return; } }
+        for (let i = 0; i < 6; i++) { const c = ONL.newCode(); const res = await NET.backend.txn(c, ONL.create(c, uid, name, APP_VERSION)); if (res.ok) { await watchRoom(c, "a"); return; } }
         toast("Couldn't create a game. Try again.");
       } catch (e) { toast("Couldn't connect. Check your internet and the Firebase setup."); }
     })(); return true;
@@ -1169,7 +1177,7 @@ function onlineClick(b, act_) {
         if (room.players.a && room.players.a.uid === uid) { await watchRoom(c, "a"); return; }
         if (room.players.b && room.players.b.uid === uid) { await watchRoom(c, "b"); return; }
         if (room.players.b) { toast("That game is full."); return; }
-        const res = await NET.backend.txn(c, ONL.join(uid, name)); if (res.ok) await watchRoom(c, "b"); else toast("Couldn't join that game.");
+        const res = await NET.backend.txn(c, ONL.join(uid, name, APP_VERSION)); if (res.ok) await watchRoom(c, "b"); else toast("Couldn't join that game.");
       } catch (e) { toast("Couldn't connect. Check your internet and the Firebase setup."); }
     })(); return true;
   }
@@ -1359,8 +1367,32 @@ function showHof() {
       ${e.roles && e.roles.length ? `<p class="hint">Roles: ${e.roles.map(([rn, pn]) => `${esc(rn)} ${esc(last(pn))}`).join(" · ")}</p>` : ""}
       <ul class="chem">${e.notes.map(([v, l]) => `<li><b class="${v > 0 ? "pos-v" : v < 0 ? "neg-v" : ""}">${v > 0 ? "+" : ""}${v}</b><span>${esc(l)}</span></li>`).join("")}</ul>
     </details>`).join("")}</div>
-    <button class="cta" data-act="close" type="button" style="margin-top:14px">Done</button>
+    <div class="row2" style="margin-top:12px">${list.length ? `<button class="ghost" type="button" id="hofexp">Back up</button>` : ""}<button class="ghost" type="button" id="hofimp">Restore</button></div>
+    <button class="cta" data-act="close" type="button" style="margin-top:10px">Done</button>
     <p class="hint" style="text-align:center;margin-top:10px">Version ${APP_VERSION}. For online games, both phones should show the same version.</p></div></div>`;
+}
+// Hall of Fame backup (v1.8.2): saved teams live only in this browser, so they can be lost if its data is cleared.
+// A backup is one code (text) holding the saved teams and best records; Restore merges it back in.
+const hofCode = () => "DD1:" + btoa(unescape(encodeURIComponent(JSON.stringify({ hof: hofList(), best: load("dd-best"), gbest: load("dd-gbest") }))));
+function hofRestore(text) {
+  const t = String(text || "").replace(/\s+/g, "");
+  if (!t.startsWith("DD1:")) return -1;
+  let d; try { d = JSON.parse(decodeURIComponent(escape(atob(t.slice(4))))); } catch (e) { return -1; }
+  if (!d || !Array.isArray(d.hof)) return -1;
+  const list = hofList(), have = new Set(list.map(e => e.id)), add = d.hof.filter(e => e && e.id != null && e.players && !have.has(e.id));
+  hofSave(list.concat(add).sort((a, b) => (b.at || 0) - (a.at || 0)));
+  if (d.best && !load("dd-best")) store("dd-best", d.best);
+  if (d.gbest && !load("dd-gbest")) store("dd-gbest", d.gbest);
+  return add.length;
+}
+function showHofBackup(restore) {
+  document.getElementById("modal").innerHTML = `<div class="modal" data-act="close"><div class="box" role="dialog" aria-modal="true" aria-labelledby="hbt">
+    <h3 id="hbt">${restore ? "Restore saved teams" : "Back up saved teams"}</h3>
+    <p>${restore ? "Paste a backup code, or choose a backup file. Teams you already have are kept." : "Keep this code somewhere safe (Notes, or a message to yourself). Restore pastes it back on any phone."}</p>
+    <textarea id="hofcode" class="hofcode" ${restore ? `placeholder="DD1:…"` : "readonly"} aria-label="Backup code">${restore ? "" : hofCode()}</textarea>
+    <div class="row2">${restore ? `<button class="cta" type="button" id="hofdoimp">Restore</button><label class="ghost filebtn">Choose file<input type="file" id="hoffile" accept=".txt,text/plain" hidden></label>`
+      : `<button class="cta" type="button" id="hofcopy">Copy code</button><button class="ghost" type="button" id="hofdl">Save as file</button>`}</div>
+    <button class="ghost" type="button" id="openhof" style="margin-top:10px;width:100%">Back</button></div></div>`;
 }
 
 /* ---------- The Gauntlet: five best-of-seven series against all-time teams ---------- */
@@ -1812,6 +1844,23 @@ document.body.addEventListener("click", e => {
     S = fresh(b.dataset.mode); atMenu = false; SFX.lever(); buzz(15); render(); window.scrollTo({ top: 0 }); return;
   }
   if (b.id === "hofbtn" || b.id === "openhof") { showHof(); return; }
+  if (b.id === "hofexp" || b.id === "hofimp") { showHofBackup(b.id === "hofimp"); return; }
+  if (b.id === "hofcopy") {
+    const ta = document.getElementById("hofcode"), ok = () => { SFX.ding(); toast("Backup code copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, () => { ta.select(); document.execCommand("copy"); ok(); });
+    else { ta.select(); document.execCommand("copy"); ok(); }
+    return;
+  }
+  if (b.id === "hofdl") {
+    const a = document.createElement("a"), d = new Date().toISOString().slice(0, 10);
+    a.href = URL.createObjectURL(new Blob([hofCode()], { type: "text/plain" })); a.download = `dynasty-draft-backup-${d}.txt`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return;
+  }
+  if (b.id === "hofdoimp") {
+    const n = hofRestore(document.getElementById("hofcode").value);
+    if (n < 0) { toast("That isn't a Dynasty Draft backup code."); return; }
+    SFX.ding(); showHof(); toast(n ? `Restored ${n} team${n > 1 ? "s" : ""}` : "Nothing new: you already have those teams"); if (S.phase !== "draft") render(); return;
+  }
   if (b.dataset.hofdel) {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to remove"; return; }
     hofSave(hofList().filter(e => e.id !== +b.dataset.hofdel)); SFX.whoosh(); showHof(); if (S.phase !== "draft") render(); return;
@@ -1974,6 +2023,8 @@ function setRole(assign, k, v) {
 }
 document.addEventListener("change", e => {
   const d = e.target.dataset || {};
+  if (e.target.id === "hoffile" && e.target.files && e.target.files[0]) {   // Hall of Fame restore from a backup file
+    e.target.files[0].text().then(t => { const ta = document.getElementById("hofcode"); if (ta) ta.value = t.trim(); }); return; }
   if (d.arole) { setRole(curPlan().assign, d.arole, e.target.value); SFX.pop(); planChanged(); return; }
   if (d.crole) { setRole(S.assign, d.crole, e.target.value); SFX.pop(); render(); return; }
   if (d.mt) { curPlan().match = DD.putOn(curPlan().match, e.target.value, d.mt); SFX.pop(); planChanged(); return; }

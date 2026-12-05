@@ -231,7 +231,12 @@ import os
 PEAK = os.environ.get("DD_PEAK", "1") == "1"
 GLUE_ONOFF = float(os.environ.get("DD_GLUE", "4"))
 LEAD_AS, LEAD_WIN = int(os.environ.get("DD_LEAD_AS", "2")), float(os.environ.get("DD_LEAD_WIN", "0.6"))
-PEAK_N, PEAK_REST = int(os.environ.get("DD_PEAK_N", "4")), float(os.environ.get("DD_PEAK_REST", "0.35"))
+# Weights by season rank within a stint (best first); seasons beyond the list count PEAK_REST. v1.8.2: best 3 full,
+# 4th half, the rest a quarter (was best 4 full, rest 0.35: one bad 4th season dragged short peaks like Derrick Rose's
+# 2010s Bulls card below Josh Giddey's). Override with DD_PEAK_W / DD_PEAK_REST.
+PEAK_REST = float(os.environ.get("DD_PEAK_REST", "0.25"))
+PEAK_W = [float(x) for x in os.environ.get("DD_PEAK_W", "1,1,1,0.5").split(",")]
+PEAK_FULL = sum(1 for x in PEAK_W if x >= 1)
 
 # Hand fixes for the main position (display only), where a one-season card's listing hides how a player is known:
 # Magic's and Bird's 1979-80 rookie cards are listed SG and PF that season.
@@ -240,12 +245,12 @@ MAIN_FIX = {("johnsma02", "LAL", 1970): "PG", ("birdla01", "BOS", 1970): "SF"}
 def make_row(pid, fr, era, g):
     """One entry from a group of season rows: a whole stint, or a single season (for Prime)."""
     G_real, g0 = g.g.sum(), g
-    if PEAK and len(g) > PEAK_N:
-        # Peak-weighted: a decade average buries a player's best years under his rookie and
-        # decline seasons. His best PEAK_N seasons count fully, the rest at PEAK_REST.
+    if PEAK and len(g) > PEAK_FULL:
+        # Peak-weighted: a decade average buries a player's best years under his rookie, injury and
+        # decline seasons. Seasons are ranked by value; rank i counts PEAK_W[i], the rest PEAK_REST.
         tal = [season_talent(x) for x in g.itertuples()]
-        top = set(sorted(range(len(g)), key=lambda i: -tal[i])[:PEAK_N])
-        w = pd.Series([1.0 if i in top else PEAK_REST for i in range(len(g))], index=g.index)
+        rank = {j: r for r, j in enumerate(sorted(range(len(g)), key=lambda i: -tal[i]))}
+        w = pd.Series([PEAK_W[rank[i]] if rank[i] < len(PEAK_W) else PEAK_REST for i in range(len(g))], index=g.index)
         g = g.copy()
         for c in ["g", "mp", "pts", "trb", "ast", "stl", "blk", "ws", "x3p", "x3pa", "ft", "fta"]:
             g[c] = g[c] * w
