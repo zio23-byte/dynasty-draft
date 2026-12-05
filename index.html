@@ -810,7 +810,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.8";                       // keep in step with sw.js
+const APP_VERSION = "v1.10.0";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };

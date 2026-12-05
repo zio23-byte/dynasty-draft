@@ -83,6 +83,23 @@
   const has = (p, r) => p.roles.includes(r);
   const who = (ps) => ps.map(p => p.name.split(" ").slice(-1)[0]).join(", ");
 
+  // v1.10.0: two corrections fitted on real results (every playoff game 1961-2026 and 19,521 regular-season games
+  // between playoff teams, each team rated by this engine). Beyond everything else in power, real teams with better
+  // average defensive BPM won more (about +4 to +5 power per point) and teams of high-volume scorers/rebounders won
+  // less (about -0.7 to -1.8 per point of points+rebounds per starter). We use the cautious end (+2.5 and -0.6), capped
+  // at ±3 each, centred on a normal drafted team (DBPM 0.77, 31.7 points+rebounds per starter) so the average draft
+  // doesn't move. Holdout check (fit on odd seasons, test on even): better in playoffs and regular season.
+  const TWO_WAY = { def: 2.5, defMean: 0.77, vol: 0.6, volMean: 31.7, cap: 3 };
+  function twoWay(st, add) {
+    if (st.length < 5) return;
+    const db = st.reduce((a, p) => a + (p.dbpm || 0), 0) / st.length;
+    const vol = st.reduce((a, p) => a + p.adj.pts + p.adj.reb, 0) / st.length;
+    const T = TWO_WAY, r1 = x => Math.round(10 * Math.max(-T.cap, Math.min(T.cap, x))) / 10;
+    const d = r1(T.def * (db - T.defMean)), v = r1(-T.vol * (vol - T.volMean));
+    const dbS = `${db >= 0 ? "+" : ""}${db.toFixed(1)}`;
+    if (d) add(d, d > 0 ? `Team defence (avg DBPM ${dbS})` : `Weak team defence (avg DBPM ${dbS})`);
+    if (v) add(v, v < 0 ? "Diminishing returns: too many high-volume stat-stuffers" : "Low-usage lineup: everyone's shots are good ones");
+  }
   function chemistry(lineup) {
     const st = CONFIG.slots.slice(0, 5).map(s => lineup[s]).filter(Boolean);
     const all = CONFIG.slots.map(s => lineup[s]).filter(Boolean);
@@ -168,6 +185,7 @@
     const rings = all.reduce((s, p) => s + p.rings, 0);
     if (rings >= 10) add(1.5, `Championship DNA (${rings} rings)`);
     if (six && six.raw >= 18) add(1, `Strong bench: ${six.name}`);
+    twoWay(st, add);
     const total = notes.reduce((s, n) => s + n.v, 0);
     return { total, notes };
   }
@@ -292,8 +310,10 @@
   }
   const big = o => o.filter(x => x.kind !== "team-decade");          // all-time, decade All-Star and Team USA sides
   const GAUNTLET = [
-    { name: "First round", pick: o => o.filter(x => x.kind === "team-decade").slice(-160, -80) },
-    { name: "Second round", pick: o => o.filter(x => x.kind === "team-decade").slice(-80) },
+    { name: "First round", pick: o => o.filter(x => x.kind === "team-decade").slice(-180, -100) },
+    // v1.10.0: team defence / usage made real team-decades ~2 power stronger, so rounds 1-2 widened (was -160..-80 and
+    // top 80) to keep the chance of reaching the Conference finals the same (51.9% vs 51.8%); every top team still appears
+    { name: "Second round", pick: o => o.filter(x => x.kind === "team-decade").slice(-100) },
     // v1.8.2: the hand-picked All-Time teams are ~4.5 power weaker on average than the formula's, so the Conference
     // finals now start 12 teams up (was 6) to keep the same difficulty (avg power 144.0 vs 145.2 before; Finals 156.8 vs 157.3)
     { name: "Conference finals", pick: o => big(o).slice(12, 24) },
@@ -710,12 +730,21 @@
     const useOf = s => (roleOf[s] || []).reduce((m, R) => m * R.use, 1), isR = (s, k) => (roleOf[s] || []).some(R => R.k === k);
     const lines = [], my = prof(myL), guard = {};
     const mm = { man: 1, press: 0.7 }[oppPlan.def] || 0;
+    const star = asg.scorer && myL[asg.scorer] ? asg.scorer : S5.filter(x => myL[x]).sort((a, b) => myL[b].adj.pts - myL[a].adj.pts)[0];
     if (mm && oppPlan.match) for (const s of S5) if (oppL[s]) guard[oppPlan.match[s]] = oppL[s];
     for (const s of CONFIG.slots) {
       const p = myL[s]; if (!p) continue;
       const R = roleOf[s], bench = s === "6TH";
       let w = Math.max(2, p.adj.pts) * useOf(s) * (bench ? 0.55 : 1) * Math.exp(0.28 * gauss(r));
-      const D = guard[s]; if (D) w *= cl(1 - mm * (0.05 * dsc(D) - 0.1 * sizePen(D, p)), 0.72, 1.18);
+      // v1.9.9 (display only): a good defender takes a bit more off his man (0.07 per defence point, was 0.05), and the
+      // other side's help defence now shows: doubling the star cuts his share by 12% (his teammates score more), packing
+      // the paint trims the bigs, running shooters off the line trims the shooters. Team points don't change, and
+      // the game-to-game spread stays, so a star still has big nights against a stopper and a double team.
+      const D = guard[s]; if (D) w *= cl(1 - mm * (0.07 * dsc(D) - 0.1 * sizePen(D, p)), 0.72, 1.18);
+      const help = oppPlan.help;
+      if (help === "double" && s === star) w *= 0.88;
+      else if (help === "paint" && !bench && (s === "C" || s === "PF")) w *= 0.93;
+      else if (help === "line" && has(p, "S")) w *= 0.93;
       if (oppPlan.def === "zone") w *= has(p, "S") ? (my.shooters >= 3 ? 1.1 : 1.04) : (p.pos.includes("C") ? 0.9 : 1);
       lines.push({ s, p, w });
     }
