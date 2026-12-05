@@ -228,16 +228,16 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 /* v1.9.3: in-game picker (replaces the phone's own wheel for roles and matchups) */
 .pick{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px;text-align:left;color:var(--ink)}
 .pick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick i{font-style:normal;color:var(--mute);font-size:12px}
-.sheetbg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:100%;max-width:480px;max-height:82vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));animation:sheetup .18s ease-out}
-@keyframes sheetup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
-.sheet h3{font:24px/1.1 Anton,Impact,sans-serif;margin:0 0 2px}.sheet .sh{color:var(--mute);font-size:13px;margin:0 0 8px}
-.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;min-height:52px;margin-top:6px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#0e141d;text-align:left;color:var(--ink);font-size:15px}
-.opt[aria-pressed=true]{border-color:var(--orange);background:#1a1410}
-.opt .fit{font-size:15px}.opt small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
-.opt .best{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--win);color:#08140e;font:700 11px/1.4 "Barlow Condensed",sans-serif;vertical-align:middle}
-.sheet .shx{display:block;width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mute);font-weight:600}
+.pkbg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.pksheet{width:100%;max-width:480px;max-height:82vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));animation:pkup .18s ease-out}
+@keyframes pkup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.pksheet{animation:none}}
+.pksheet h3{font:24px/1.1 Anton,Impact,sans-serif;margin:0 0 2px}.pksheet .pksh{color:var(--mute);font-size:13px;margin:0 0 8px}
+.pkopt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;min-height:52px;margin-top:6px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#0e141d;text-align:left;color:var(--ink);font-size:15px}
+.pkopt[aria-pressed=true]{border-color:var(--orange);background:#1a1410}
+.pkopt .fit{font-size:15px}.pkopt small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
+.pkopt .pkbest{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--win);color:#08140e;font:700 11px/1.4 "Barlow Condensed",sans-serif;vertical-align:middle}
+.pksheet .pkx{display:block;width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mute);font-weight:600}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -796,7 +796,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.3";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.4";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1628,22 +1628,22 @@ function matchPick(myL, oppL, pl, t) {
 function openPicker(id, trigger) {
   const P0 = PICK[id]; if (!P0) return;
   const root = document.createElement("div");
-  root.className = "sheetbg";
-  root.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sht"><h3 id="sht">${P0.title}</h3>${P0.hint ? `<p class="sh">${P0.hint}</p>` : ""}
-    ${P0.opts.map((o, i) => `<button type="button" class="opt" data-popt="${i}" aria-pressed="${!!o.cur}"><span>${o.main}${o.best ? `<span class="best">${o.best === true ? "Best fit" : o.best}</span>` : ""}</span>
+  root.className = "pkbg";
+  root.innerHTML = `<div class="pksheet" role="dialog" aria-modal="true" aria-labelledby="sht"><h3 id="sht">${P0.title}</h3>${P0.hint ? `<p class="pksh">${P0.hint}</p>` : ""}
+    ${P0.opts.map((o, i) => `<button type="button" class="pkopt" data-popt="${i}" aria-pressed="${!!o.cur}"><span>${o.main}${o.best ? `<span class="pkbest">${o.best === true ? "Best fit" : o.best}</span>` : ""}</span>
       <span class="fit ${o.fitc || ""}">${o.fitw || ""}${o.num != null ? ` <small style="display:inline">${o.num > 0 ? "+" : ""}${o.num.toFixed(1)}</small>` : ""}</span>${o.sub ? `<small>${o.sub}</small>` : ""}</button>`).join("")}
-    <button type="button" class="shx">Close</button></div>`;
+    <button type="button" class="pkx">Close</button></div>`;
   const close = () => { root.remove(); document.removeEventListener("keydown", esc_); if (trigger && trigger.isConnected) trigger.focus(); };
   const esc_ = e => { if (e.key === "Escape") close(); };
   root.addEventListener("click", e => {
     e.stopPropagation();
     const o = e.target.closest("[data-popt]");
     if (o) { const v = P0.opts[+o.dataset.popt].v; root.remove(); document.removeEventListener("keydown", esc_); applyPick(P0.kind, P0.key, v); return; }
-    if (e.target === root || e.target.closest(".shx")) close();
+    if (e.target === root || e.target.closest(".pkx")) close();
   });
   document.addEventListener("keydown", esc_);
   document.body.appendChild(root);
-  const first = root.querySelector('.opt[aria-pressed="true"]') || root.querySelector(".opt"); if (first) first.focus();
+  const first = root.querySelector('.pkopt[aria-pressed="true"]') || root.querySelector(".pkopt"); if (first) first.focus();
 }
 function applyPick(kind, key, v) {
   if (kind === "arole") { setRole(curPlan().assign, key, v); SFX.pop(); planChanged(); return; }
