@@ -783,7 +783,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.0";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.1";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -1058,7 +1058,7 @@ function renderLobby(R) {
     <div class="who"><div>${esc(R.players.a.name)} <small>(host) ${verTag(R.players.a)}</small></div><div>${R.players.b ? `${esc(R.players.b.name)} <small>${verTag(R.players.b)}</small>` : `<span style="color:var(--mute)">Waiting for a friend to join…</span>`}</div></div>
     ${R.players.b && !ONL.sameVer(R) ? `<p class="verwarn" role="alert">Different versions. Whoever is behind: close and reopen the app (or refresh the page) to update. The draft can start once both match.</p>` : ""}
     <div class="cfgrow"><span>Coaching between games:</span>${host ? `<div class="seg two" style="min-width:200px"><button type="button" id="ocfgon" aria-pressed="${R.cfg.coach !== false}">On</button><button type="button" id="ocfgoff" aria-pressed="${R.cfg.coach === false}">Off</button></div>` : `<b>${R.cfg.coach !== false ? "On" : "Off"}</b>`}</div>
-    <p class="sub" style="margin-top:0">${R.cfg.coach !== false ? "Set a secret game plan before every game." : "No planning: both teams play on Coach's pick, game after game."}</p>
+    <p class="sub" style="margin-top:0">${R.cfg.coach !== false ? "Set a secret game plan before every game." : "No planning: both teams start on Coach's pick, and a team's coach adjusts after every loss."}</p>
     ${timersHTML(R, host)}
     ${host ? `<div class="row2"><button class="cta" id="ostart" type="button" ${R.players.b && ONL.sameVer(R) ? "" : "disabled"}>Start the draft</button></div>` : `<p class="sub">Waiting for ${esc(R.players.a.name)} to start the draft.</p>`}
     <p class="sub">A coin flip decides who picks first; the second picker gets home court.</p>
@@ -1081,7 +1081,8 @@ function timersHTML(R, host) {
 function onlineGames(R) {                       // the series from this phone's point of view
   const st = R.series.st, a = ONLINE.me === "a";
   return { games: st.games.map(g => a ? g : { won: !g.won, home: !g.home, us: g.them, them: g.us, box: g.obox, obox: g.box, why: g.whyB || g.why }),
-    events: [], w: a ? st.w : st.l, l: a ? st.l : st.w };
+    events: (st.events || []).filter(e => e && e.changes).map(e => ({ after: e.after, text: `${e.side === ONLINE.me ? "Your coach adjusts" : `${R.players[e.side] ? R.players[e.side].name : "Their"}'s coach adjusts`}: ${[].concat(e.changes).join(", ")}.` })),
+    w: a ? st.w : st.l, l: a ? st.l : st.w };
 }
 // Scout: their plan as it was when you pressed Scout (stored in the room), shown in a pop-up you can reopen
 const scoutWhen = sc => (sc.after ? `after game ${sc.after}` : "before game 1");
@@ -1148,7 +1149,7 @@ function renderSeries(R) {
       <div class="otime" id="otimer">${done ? `${st.w}-${st.l}` : secsLeft(z.deadline)}</div>
       <div class="side r">${esc(oppName())}<small>${z.home === op ? "home court" : ""}${!done && z.ready[op] ? `<span class="ready">locked in</span>` : ""}</small></div></div>
     ${done ? "" : coach ? `<p class="sub">Series ${st.w}-${st.l}. ${z.gameNo === 0 ? "Set your plan for game 1." : "Adjust for the next game, or lock in what you have."} Plans stay secret until the game is played. When the clock hits zero you get 5 more seconds to lock in.</p>`
-      : `<p class="sub">Series ${st.w}-${st.l}. No coaching: both teams play on Coach's pick. Sit back and watch.</p>`}
+      : `<p class="sub">Series ${st.w}-${st.l}. No coaching: the coaches run it and adjust after a loss. Sit back and watch.</p>`}
     <div class="vs">${sideHTML("Your team", myL, power)}<div class="mid">VS</div>${sideHTML(oppName(), oppL, ONL.power(DD, oppL))}</div>
     ${st.games.length ? gm.html : ""}
     ${done ? `<p class="verdict ${iWon ? "w" : "l"}">${R.resigned ? (iWon ? `${esc(oppName()).toUpperCase()} RESIGNED` : "YOU RESIGNED") : iWon ? `WON ${st.w}-${st.l}` : `LOST ${st.w}-${st.l}`}</p>
@@ -1674,7 +1675,7 @@ function renderGauntlet() {
       ${opp ? sideHTML(oname(opp), opp.L, opp.power) : `<div class="side"><h3>???</h3><p class="pw">Spin to draw your ${esc(RUNGS[g.rung].toLowerCase())} opponent.</p></div>`}
     </div>
     ${st ? gm.html : ""}
-    ${opp && !done && g.coachIt ? planHTML() + `<div class="actions" style="justify-content:center"><button class="cta" id="gplay" type="button">${st.games.length ? `Play game ${st.games.length + 1}` : "Play the series"}</button><button class="ghost" id="gresign" type="button">Resign</button></div>` : ""}
+    ${opp && !done && g.coachIt ? planHTML() + `<div class="actions" style="justify-content:center"><button class="cta" id="gplay" type="button">Play game ${st.games.length + 1}</button><button class="ghost" id="gresign" type="button">Resign</button></div>` : ""}
     ${opp && !done && !g.coachIt ? `<div class="actions" style="justify-content:center">${st.games.length
       ? `<button class="cta" id="gplay" type="button">Keep going</button><button class="cta alt" id="gcoach" type="button">Adjust the plan</button><button class="ghost" id="gresign" type="button">Resign</button>`
       : `<button class="cta" id="gplay" type="button">Quick play</button><button class="cta alt" id="gcoach" type="button">Coach it</button><button class="ghost" id="gresign" type="button">Resign</button>`}</div>
@@ -1927,6 +1928,7 @@ document.body.addEventListener("click", e => {
       const x = DD.playGame(st, me, op, r);
       if (!x.won) break;                              // you lost one: your turn to adjust
       if (!sover(st)) { const ch = DD.counter(st, me, op, r); g.oplan = op.plan; if (ch) st.events.push({ after: st.games.length, text: `${oname(o)} adjust: ${ch.join(", ")}.` }); }
+      if (g.coachIt) break;                           // v1.9.1: Coach it stops after every game, wins too, so you can answer them
     }
     g.fresh = from;
     if (sover(st)) {

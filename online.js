@@ -312,6 +312,13 @@
         // for neighbouring seeds, so the seed is scrambled first (otherwise game 1's winner tends to sweep).
         const r = DD.rng(mixSeed(R.code + "#" + (R.round || 1) + "#" + gameNo)); r(); r(); r();
         DD.playDuel(z.st, A, B, r);
+        // v1.9.1: with coaching off, the team that just lost has its coach adjust for the next game (own random numbers)
+        if (!coach && z.st.w < 4 && z.st.l < 4 && DD.adjustAfterLoss) {
+          const ra = DD.rng(mixSeed(R.code + "#" + (R.round || 1) + "#" + gameNo + "#adj")); ra(); ra(); ra();
+          const adj = DD.adjustAfterLoss(z.st, A, B, ra);
+          z.plans.a = A.plan; z.plans.b = B.plan;
+          if (adj) z.st.events.push({ after: z.st.games.length, side: adj.side, changes: adj.changes });
+        }
         z.gameNo++; z.revealUntil = now + T.reveal; z.seen = { a: 0, b: 0 }; z.ready = coach ? { a: 0, b: 0 } : { a: 1, b: 1 };
         if (z.st.w === 4 || z.st.l === 4) { R.phase = "done"; R.winner = z.st.w === 4 ? "a" : "b"; R.tally[R.winner]++; say(R, `${R.players[R.winner].name} wins the series ${Math.max(z.st.w, z.st.l)}-${Math.min(z.st.w, z.st.l)}`); }
         else z.deadline = z.revealUntil + (coach ? tPlan(R) : 0);   // the result is shown first, then the between-games time to adjust

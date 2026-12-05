@@ -1,6 +1,10 @@
 /* Dynasty Draft engine: scoring, chemistry, spins and season simulation.
    Pure functions; works in the browser (window.DD) and in Node (module.exports). */
 (function (root) {
+  // v1.9.1: home court is worth 8 power a game (was 2): an even matchup's home team wins 59% (was 52%). Fitted on every
+  // real playoff game 1961-2026 with each team's six rated by this engine: at the game's curve (k 22) the best home
+  // value is about 8. Real home teams won 64% of playoff games and 58.5% of 2016-26 games between playoff teams.
+  const HOME_EDGE = 8;
   const CONFIG = {
     respins: { team: 3, era: 3 },      // free respins for the whole draft
     slots: ["PG", "SG", "SF", "PF", "C", "6TH"],
@@ -297,11 +301,11 @@
     { name: "Legends", pick: o => big(o).slice(-5) }
   ];
   function gauntletPool(players, rung) { return GAUNTLET[rung].pick(opponents(players)); }
-  // Best of seven. The stronger team has home court (2-2-1-1-1), worth about 2 power points.
+  // Best of seven. The stronger team has home court (2-2-1-1-1), worth HOME_EDGE power points a game.
   function series(power, opp, r) {
     const games = []; let w = 0, l = 0, g = 0; const home = power >= opp, HOME = [1, 1, 0, 0, 1, 0, 1];
     while (w < 4 && l < 4) {
-      const atHome = HOME[g] === (home ? 1 : 0), d = power - opp + (atHome ? 2 : -2);
+      const atHome = HOME[g] === (home ? 1 : 0), d = power - opp + (atHome ? HOME_EDGE : -HOME_EDGE);
       const won = r() < 1 / (1 + Math.exp(-d / L.k));
       const base = Math.round(104 + 6 * gauss(r)), m = Math.max(1, Math.round(Math.abs(4 + 0.3 * Math.abs(d) + 8 * gauss(r))));
       games.push({ won, home: atHome, us: won ? base + m : base, them: won ? base : base + m });
@@ -517,6 +521,18 @@
   // forward is not a mismatch for a 6'6" shooting guard). Height gaps under 3 inches don't count (listings vary
   // by era). Shorter defenders get posted up; taller ones get beaten off the dribble, half as much if they're
   // versatile (Stopper tag or 3+ positions). Scale: 0 (none) to 1.2 (a guard on a centre).
+  // v1.9.1: what a size mismatch costs in a matchup. Bigger height gaps cost more (up to 2 instead of 1.2), and the
+  // whole thing scales with how dangerous the scorer is, so a 6'1" guard on Shaq hurts far more than a 6'10" centre
+  // who can't defend (was the other way round), while a mismatch on a role player stays cheap.
+  // Bledsoe on Shaq -2.3 -> about -5 power, Bledsoe on Kobe -0.5 -> -1.5; same-size matchups unchanged.
+  function sizeCost(D, A, threat) {
+    const g = posGap(D, A), pp = g >= 2 ? 1.2 : g === 1 ? 0.25 : 0, scale = 0.6 + 0.9 * threat;
+    if (!D.ht || !A.ht) return pp * scale;
+    const d = A.ht - D.ht;
+    const hp = d >= 3 ? Math.min(2.0, 0.2 * (d - 2))
+             : d <= -3 ? Math.min(0.9, 0.09 * (-d - 2)) * (has(D, "D") || D.pos.length >= 3 ? 0.5 : 1) : 0;
+    return (0.5 * pp + 0.5 * hp) * scale;
+  }
   function sizePen(D, A) {
     const g = posGap(D, A), pp = g >= 2 ? 1.2 : g === 1 ? 0.25 : 0;
     if (!D.ht || !A.ht) return pp;
@@ -615,7 +631,7 @@
     if (mult && plan.match) for (const s of S5) {
       const D = myL[s], A = oppL[plan.match[s]]; if (!D || !A) continue;
       const threat = cl((A.adj.pts - 12) / 14, 0.2, 1.3);
-      let x = 0.5 * (dsc(D) - me.avgD) * threat - sizePen(D, A);
+      let x = 0.5 * (dsc(D) - me.avgD) * threat - sizeCost(D, A, threat);
       if (oppAssign && oppAssign.scorer === plan.match[s]) x *= 1.25;      // keying on their primary scorer
       mu += mult * x;
     }
@@ -655,7 +671,7 @@
     const g = st.games.length, HOME = [1, 1, 0, 0, 1, 0, 1], atHome = HOME[g] === (st.home ? 1 : 0);
     const em = planEffect(me.L, me.plan, op.L, me.plan.def === "press" ? st.myPress : 0, op.plan.assign, op.plan);
     const eo = planEffect(op.L, op.plan, me.L, op.plan.def === "press" ? st.opPress : 0, me.plan.assign, me.plan);
-    const d = me.base + em.v - op.base - eo.v + (atHome ? 2 : -2);
+    const d = me.base + em.v - op.base - eo.v + (atHome ? HOME_EDGE : -HOME_EDGE);
     const won = r() < 1 / (1 + Math.exp(-d / L.k));
     st.myPress = me.plan.def === "press" ? st.myPress + 1 : 0; st.opPress = op.plan.def === "press" ? st.opPress + 1 : 0;
     const game = { won, home: atHome, d: Math.round(d * 10) / 10 };
@@ -822,6 +838,15 @@
     op.plan = pick;
     return ch.length ? ch : null;
   }
+  // v1.9.1 (online 1v1 with coaching off): the side that lost the last game adjusts its plan, with the same logic the
+  // Gauntlet opponent uses. st is from A's side. Returns { side: "a" | "b", changes } or null. Uses its own random
+  // numbers (r), so it never changes a game's result except through the new plan.
+  function adjustAfterLoss(st, A, B, r) {
+    const last = st.games[st.games.length - 1]; if (!last) return null;
+    if (last.won) { const ch = counter(st, A, B, r); return ch ? { side: "b", changes: ch } : null; }
+    const m = { games: st.games.map(g => ({ ...g, box: g.obox, obox: g.box })), myPress: st.opPress, opPress: st.myPress };
+    const ch = counter(m, B, A, r); return ch ? { side: "a", changes: ch } : null;
+  }
   function playDuel(st, A, B, r) {
     const game = playGame(st, A, B, r);
     const ea = planEffect(A.L, A.plan, B.L, A.plan.def === "press" ? Math.max(0, st.myPress - 1) : 0, B.plan.assign, B.plan);
@@ -914,6 +939,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, OFFENCES, HELPS, styleRaw, styleFits, offEffect, coachStyle, canHold, playDuel, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, OFFENCES, HELPS, styleRaw, styleFits, offEffect, coachStyle, canHold, playDuel, adjustAfterLoss, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);
