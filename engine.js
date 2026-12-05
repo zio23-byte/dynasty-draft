@@ -525,9 +525,84 @@
              : d <= -3 ? Math.min(0.9, 0.09 * (-d - 2)) * (has(D, "D") || D.pos.length >= 3 ? 0.5 : 1) : 0;
     return 0.5 * pp + 0.5 * hp;
   }
+  /* ---------- Offence style and help defence (v1.9.0) ----------
+     Offence: Balanced, Iso, Paint, Shooting, Motion. Each style's fit comes from the five starters, with the primary
+     scorer and second option counting double (assigned roles, else the two top scorers). Help defence: Balanced,
+     Pack the paint, Run off the line, Double their star. Each help focus takes one thing away and gives another:
+     packing the paint stops Paint but leaves shooters open; running them off the line stops Shooting but opens the
+     paint; doubling the star stops Iso but the ball finds the open man in Motion. Against a Balanced offence, a
+     help focus is judged against what that team is actually good at. */
+  const OFFENCES = { bal: "Balanced", iso: "Iso", paint: "Paint", shoot: "Shooting", motion: "Motion" };
+  const HELPS = { bal: "Balanced", paint: "Pack the paint", line: "Run off the line", double: "Double their star" };
+  const HELP_TAKES = { paint: "paint", line: "shoot", double: "iso" }, HELP_GIVES = { paint: "shoot", line: "paint", double: "motion" };
+  const STYLE_SKILL = {
+    iso: p => c01((p.adj.pts - 16) / 14 + (has(p, "A") ? 0.1 : 0) + (has(p, "C") ? 0.05 : 0)),
+    paint: p => c01(0.35 * c01(((p.ht || 79) - 75) / 9) + 0.35 * c01((p.adj.reb - 4) / 9) + 0.3 * c01((p.adj.pts - 8) / 22) + (has(p, "B") ? 0.1 : 0)),
+    shoot: p => has(p, "S") ? c01(0.55 + (p.adj.pts - 12) / 30) : c01((p.adj.pts - 16) / 50),
+    motion: p => c01((p.adj.ast - 2) / 7 + (has(p, "P") ? 0.15 : 0) + (has(p, "G") ? 0.2 : 0))
+  };
+  function styleRaw(L, assign) {
+    const st = S5.filter(s => L[s]);
+    let first = assign && L[assign.scorer] ? assign.scorer : null, second = assign && L[assign.second] ? assign.second : null;
+    const byPts = st.slice().sort((a, b) => L[b].adj.pts - L[a].adj.pts);
+    if (!first) first = byPts.find(s => s !== second); if (!second) second = byPts.find(s => s !== first);
+    // Each style mixes: the primary scorer (and a bit of the second option), the team's two best at that style
+    // (Paint with Shaq works even if Kobe is the primary scorer) and the whole lineup (Shooting needs spacing
+    // everywhere, Motion needs passers everywhere; Iso is mostly about the go-to scorer).
+    const MIX = { iso: [0.8, 0, 0.2], paint: [0.15, 0.55, 0.3], shoot: [0, 0.35, 0.65], motion: [0, 0.45, 0.55] };
+    const out = {};
+    for (const k of Object.keys(STYLE_SKILL)) {
+      if (!st.length) { out[k] = 0; continue; }
+      const sk = st.map(s => STYLE_SKILL[k](L[s])), all = sk.reduce((a, b) => a + b, 0) / sk.length;
+      const top2 = sk.slice().sort((a, b) => b - a).slice(0, 2), best = top2.reduce((a, b) => a + b, 0) / top2.length;
+      const lead = 0.75 * STYLE_SKILL[k](L[first]) + 0.25 * STYLE_SKILL[k](L[second || first]), [a, b, c] = MIX[k];
+      out[k] = a * lead + b * best + c * all;
+    }
+    out.first = first; out.second = second;
+    return out;
+  }
+  // Raw fits spread differently per style (Paint is high for almost everyone, Shooting varies a lot), so each is
+  // rescaled from 1,500 bot drafts + all Gauntlet opponents (weighted equally): median -> 0.45, the top ~10% -> Great fit (0.7+).
+  const STYLE_NORM = { iso: [0.75, 0.35], paint: [0.67, 0.305], shoot: [0.49, 0.615], motion: [0.578, 0.395] };
+  function styleFits(L, assign) {
+    const raw = styleRaw(L, assign), f = { first: raw.first, second: raw.second };
+    for (const k in STYLE_NORM) { const [m, sp] = STYLE_NORM[k]; f[k] = c01(0.45 + 0.6 * (raw[k] - m) / sp); }
+    return f;
+  }
+  // What the other team's roster does to each style (visible to everyone: no secret choices involved)
+  function styleRoster(k, oppL) {
+    const st = S5.map(s => oppL[s]).filter(Boolean);
+    if (k === "paint") { const rim = c01((Math.max(...st.map(p => p.adj.blk + (has(p, "R") ? 0.4 : 0))) - 0.8) / 2.4); return -0.9 * (rim - 0.5); }
+    if (k === "shoot") { const per = st.filter(p => p.pos.some(x => x === "PG" || x === "SG" || x === "SF"));
+      return per.length ? -0.3 * (per.reduce((a, p) => a + dsc(p), 0) / per.length - 1.08) : 0; }
+    if (k === "iso") return -0.25 * (Math.max(...st.map(dsc)) - 3.3);
+    return 0;
+  }
+  // One side's offence effect (coach units, like scheme/pace): its style's fit, what their roster does to it, and
+  // how their help focus meets it. Balanced offence + Balanced help = 0.
+  function offEffect(L, plan, oppL, oppPlan) {
+    const off = (plan && plan.off) || "bal", h = (oppPlan && oppPlan.help) || "bal", F = styleFits(L, plan && plan.assign);
+    let e = 0;
+    if (off !== "bal") e += 2.2 * (F[off] - 0.45) + styleRoster(off, oppL);
+    if (h !== "bal") {
+      const t = HELP_TAKES[h], g = HELP_GIVES[h];
+      if (off === "bal") e += 1.4 * (F[g] - F[t]);          // they took away one of your strengths, or left one open
+      else if (off === t) e -= 1.1;
+      else if (off === g) e += 0.8;
+    }
+    return cl(e, -1.5, 1.3);
+  }
+  // Coach's pick: the best-fitting style if it's clearly worth it; help on their best-fitting style if it stands out
+  function coachStyle(L, assign, oppL, oppAssign) {
+    let off = "bal", best = 0.25;
+    for (const k of Object.keys(STYLE_NORM)) { const e = offEffect(L, { off: k, assign }, oppL, null); if (e > best) { best = e; off = k; } }
+    const T = styleFits(oppL, oppAssign); let help = "bal", top = 0.6;
+    for (const h of Object.keys(HELP_TAKES)) if (T[HELP_TAKES[h]] > top) { top = T[HELP_TAKES[h]]; help = h; }
+    return { off, help };
+  }
   // Plan effect for one side: its defence against the other side's offence, its key matchup, its pace, its roles.
   // press = consecutive games already pressed (fatigue builds after two).
-  function planEffect(myL, plan, oppL, press, oppAssign) {
+  function planEffect(myL, plan, oppL, press, oppAssign, oppPlan) {
     const me = prof(myL), op = prof(oppL), parts = {};
     let sc = 0;
     if (plan.def === "zone") sc = 0.6 + cl(0.6 * me.hide, 0, 1.8) - 1.7 * (op.shooters - 1.5) - (op.rebound ? 0.8 : 0);
@@ -546,9 +621,10 @@
     }
     parts.match = cl(mu, -3, 2.5);
     parts.pace = cl(plan.pace === "push" ? 0.35 * (me.trans - op.trans) : 0.4 * (me.halfc - op.halfc), -2, 2);
+    parts.style = offEffect(myL, plan, oppL, oppPlan);
     parts.roles = roleEffect(myL, plan.assign).v;
     parts.oop = oopDefence(myL, plan, oppL);
-    const v = cl(COACH * (parts.scheme + parts.match + parts.pace) + parts.roles, -8, 8) + parts.oop;
+    const v = cl(COACH * (parts.scheme + parts.match + parts.pace + parts.style) + parts.roles, -8, 8) + parts.oop;
     return { v, parts };
   }
   const defaultMatch = () => { const m = {}; for (const s of S5) m[s] = s; return m; };     // your PG guards their PG, and so on
@@ -570,13 +646,15 @@
     const cands = S5.filter(s => L[s] && fitsSize(s)), pool = cands.length ? cands : S5.filter(s => L[s]);
     plan.match = putOn(plan.match, pool.reduce((a, s) => (dsc(L[s]) > dsc(L[a]) ? s : a), pool[0]), target);
     plan.pace = prev ? prev.pace : "half";
+    const cs = coachStyle(L, plan.assign, oppL, null);
+    plan.off = prev && prev.off ? prev.off : cs.off; plan.help = prev && prev.help ? prev.help : cs.help;
     return plan;
   }
   // One game: returns the result, scores, box score lines and a one-line reason
   function playGame(st, me, op, r, quick) {
     const g = st.games.length, HOME = [1, 1, 0, 0, 1, 0, 1], atHome = HOME[g] === (st.home ? 1 : 0);
-    const em = planEffect(me.L, me.plan, op.L, me.plan.def === "press" ? st.myPress : 0, op.plan.assign);
-    const eo = planEffect(op.L, op.plan, me.L, op.plan.def === "press" ? st.opPress : 0, me.plan.assign);
+    const em = planEffect(me.L, me.plan, op.L, me.plan.def === "press" ? st.myPress : 0, op.plan.assign, op.plan);
+    const eo = planEffect(op.L, op.plan, me.L, op.plan.def === "press" ? st.opPress : 0, me.plan.assign, me.plan);
     const d = me.base + em.v - op.base - eo.v + (atHome ? 2 : -2);
     const won = r() < 1 / (1 + Math.exp(-d / L.k));
     st.myPress = me.plan.def === "press" ? st.myPress + 1 : 0; st.opPress = op.plan.def === "press" ? st.opPress + 1 : 0;
@@ -676,6 +754,7 @@
       if (duel && duel.ratio <= 0.7 && duel.A.adj.pts >= 15) cand.push([1.6 - duel.ratio, `${lastName(duel.D)} held ${lastName(duel.A)} to ${duel.pts}.`]);
       if (mHot >= 1.3) cand.push([mHot, `${lastName({ name: ours.name })} took over with ${ours.pts}.`]);
       if (em.parts.pace >= 0.8) cand.push([em.parts.pace, me.plan.pace === "push" ? "You ran them off the floor." : "You controlled the tempo in the half-court."]);
+      if (em.parts.style >= 0.6) cand.push([1.1 * em.parts.style, styleWhy(me, op, true)]);
       cand.push([0.5, game.us - game.them <= 4 ? "Closed out a tight one." : `${lastName({ name: ours.name })} led the way with ${ours.pts}.`]);
     } else {
       if (em.parts.scheme <= -1) cand.push([-em.parts.scheme, SCH[me.plan.def][1] + "."]);
@@ -683,6 +762,8 @@
       if (eo.parts.scheme >= 1) cand.push([eo.parts.scheme, `Their ${SCHEMES[op.plan.def].toLowerCase()} gave you problems.`]);
       if (oHot >= 1.3) cand.push([oHot, `${lastName({ name: theirs.name })} scored ${theirs.pts}.${me.plan.def === "zone" && op.L && Object.values(op.L).some(p => p.name === theirs.name && has(p, "S")) ? " The zone left him open." : ""}`]);
       if (em.parts.pace <= -0.8) cand.push([-em.parts.pace, me.plan.pace === "push" ? "Running with them played into their hands." : "The slow half-court game suited them."]);
+      if (em.parts.style <= -0.6) cand.push([-1.1 * em.parts.style, styleWhy(me, op, false)]);
+      if (eo.parts.style >= 0.8) cand.push([eo.parts.style, styleWhy(op, me, true, true)]);
       const worst = outOfPosition(me.L).notes.sort((a, b) => a.v - b.v)[0];
       if (worst && worst.v <= -2.5) {
         const p = me.L[worst.slot], t = me.plan.match && me.plan.match[worst.slot];
@@ -695,6 +776,18 @@
     cand.sort((a, b) => b[0] - a[0]);
     return cand[0][1];
   }
+  // One line on how an offence style went (v1.9.0). side = the attacking team; theirs = it's the opponent's attack.
+  function styleWhy(side, other, good, theirs) {
+    const off = side.plan.off || "bal", h = (other.plan && other.plan.help) || "bal", F = styleFits(side.L, side.plan.assign);
+    const star = side.L[F.first] ? lastName(side.L[F.first]) : "your star";
+    const st = S5.map(s => other.L[s]).filter(Boolean);
+    const rim = st.reduce((a, p) => (p.adj.blk > a.adj.blk ? p : a)), stop = st.reduce((a, p) => (dsc(p) > dsc(a) ? p : a));
+    if (theirs) return { iso: `${star}'s isolations hurt you.`, paint: "They pounded the paint.", shoot: "Their shooting buried you.", motion: "Their ball movement carved you up.", bal: "Your help defence left the wrong man open." }[off];
+    if (good) return { iso: `Iso ball through ${star} worked.`, paint: "You owned the paint.", shoot: "The shooting carried you.", motion: "The ball movement carved them up.", bal: "Their help defence left your best weapon open." }[off];
+    if (off === "bal") return "Their help defence took away what you do best.";
+    if (off === HELP_TAKES[h]) return { iso: `They doubled ${star} and nobody else stepped up.`, paint: "They packed the paint and dared you to shoot.", shoot: "They ran your shooters off the line." }[off];
+    return { iso: `${lastName(stop)} smothered ${star} one-on-one.`, paint: `${lastName(rim)} shut down the paint.`, shoot: "The threes didn't fall against their perimeter D.", motion: "Not enough passers to make the motion offence work." }[off];
+  }
   // After losing a game, the opponent looks for a better answer to your plan (most of the time it finds a good one)
   function counter(st, me, op, r) {
     const last = st.games[st.games.length - 1];
@@ -705,10 +798,18 @@
     for (const t of targets) for (const d of S5) if (op.L[d]) sets.push(putOn(op.plan.match || defaultMatch(), d, t));
     for (const def of Object.keys(SCHEMES)) for (const pace of Object.keys(PACES)) for (const match of sets) {
       const plan = { ...op.plan, def, pace, match };
-      opts.push([planEffect(op.L, plan, me.L, def === "press" ? st.opPress : 0, me.plan.assign).v, plan]);
+      opts.push([planEffect(op.L, plan, me.L, def === "press" ? st.opPress : 0, me.plan.assign, me.plan).v, plan]);
     }
     opts.sort((a, b) => b[0] - a[0]);
-    const pick = r() < 0.7 ? opts[0][1] : opts[Math.min(opts.length - 1, 1 + Math.floor(r() * 3))][1];
+    const pick = { ...(r() < 0.7 ? opts[0][1] : opts[Math.min(opts.length - 1, 1 + Math.floor(r() * 3))][1]) };
+    // v1.9.0: their offence style against your help, and their help against your offence style. They find the best
+    // answer only a quarter of the time: more often made the Gauntlet harder for anyone who never touches the styles
+    // (series won 67.3% with no style counters, 65.7% at 50%).
+    if (r() < 0.25) {
+      let bo = pick.off || "bal", be = -9; for (const k of Object.keys(OFFENCES)) { const e = offEffect(op.L, { ...pick, off: k }, me.L, me.plan); if (e > be + 1e-9) { be = e; bo = k; } }
+      let bh = pick.help || "bal", bm = 9; for (const h of Object.keys(HELPS)) { const e = offEffect(me.L, me.plan, op.L, { help: h }); if (e < bm - 1e-9) { bm = e; bh = h; } }
+      pick.off = bo; pick.help = bh;
+    }
     const old = op.plan, ch = [];
     if (pick.def !== old.def) ch.push(`switch to ${SCHEMES[pick.def].toLowerCase()}`);
     if ({ man: 1, press: 1 }[pick.def]) {
@@ -716,13 +817,15 @@
       if (moved) ch.push(`put ${lastName(op.L[moved])} on ${lastName(me.L[pick.match[moved]])}`);
     }
     if (pick.pace !== old.pace) ch.push(pick.pace === "push" ? "push the pace" : "slow it down");
+    if ((pick.off || "bal") !== (old.off || "bal")) ch.push(pick.off === "bal" ? "go back to a balanced attack" : `go ${OFFENCES[pick.off].toLowerCase()} on offence`);
+    if ((pick.help || "bal") !== (old.help || "bal")) ch.push(pick.help === "bal" ? "stop overhelping" : HELPS[pick.help].toLowerCase());
     op.plan = pick;
     return ch.length ? ch : null;
   }
   function playDuel(st, A, B, r) {
     const game = playGame(st, A, B, r);
-    const ea = planEffect(A.L, A.plan, B.L, A.plan.def === "press" ? Math.max(0, st.myPress - 1) : 0, B.plan.assign);
-    const eb = planEffect(B.L, B.plan, A.L, B.plan.def === "press" ? Math.max(0, st.opPress - 1) : 0, A.plan.assign);
+    const ea = planEffect(A.L, A.plan, B.L, A.plan.def === "press" ? Math.max(0, st.myPress - 1) : 0, B.plan.assign, B.plan);
+    const eb = planEffect(B.L, B.plan, A.L, B.plan.def === "press" ? Math.max(0, st.opPress - 1) : 0, A.plan.assign, A.plan);
     game.whyB = reason({ won: !game.won, us: game.them, them: game.us, box: game.obox, obox: game.box }, B, A, eb, ea);
     return game;
   }
@@ -811,6 +914,6 @@
 
   const api = { CONFIG, ERAS, PACE, ROLE, W, build, chemistry, rate, rng, season, expectedWins, grade,
                 open, fits, pool, combos, spin, respinTeam, respinEra, opponents, gauntletPool, series, bestLineup, GAUNTLET,
-                ROLES, SCHEMES, PACES, canHold, playDuel, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
+                ROLES, SCHEMES, PACES, OFFENCES, HELPS, styleRaw, styleFits, offEffect, coachStyle, canHold, playDuel, seasonStats, outOfPosition, posSkill, slotCost, sizePen, oopDefence, native, putOn, defaultMatch, roleFit, fitLabel, roleEffect, coachRoles, coachPlan, planEffect, playGame, counter, newSeries, coachOdds, profile };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DD = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,6 +1,6 @@
 /* Offline support: cache the app shell, serve it when there is no network.
    Bump VERSION whenever you change any file so phones pick up the update. */
-const VERSION = "dd-1.8.2";
+const VERSION = "dd-1.9.0";
 const SHELL = ["./", "index.html", "players.js", "engine.js", "online.js", "firebase-config.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 

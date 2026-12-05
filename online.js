@@ -80,7 +80,7 @@
   if (FAST) for (const k in T) T[k] = Math.round(T[k] / 5);   // test mode only
   // Timers the host can choose in the lobby (seconds; the first value of each is not the default, see DEFAULTS)
   const TIMER_CHOICES = { pick: [10, 15, 20, 30, 45, 60], first: [30, 45, 60, 90], plan: [15, 20, 30, 45, 60] };
-  const TIMER_DEFAULTS = { pick: 10, first: 45, plan: 20 };
+  const TIMER_DEFAULTS = { pick: 20, first: 60, plan: 30 };
   const sec = (R, k) => {                                     // the room's choice in ms (falls back to the default)
     const v = R && R.cfg && TIMER_CHOICES[k].includes(R.cfg[k]) ? R.cfg[k] : TIMER_DEFAULTS[k];
     return Math.round(v * 1000 / (FAST ? 5 : 1));

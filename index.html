@@ -227,6 +227,11 @@ textarea{width:100%;min-height:120px;margin-top:10px;background:var(--panel2);co
 .fit.great{color:var(--win)}.fit.good{color:#9be6c3}.fit.str{color:var(--gold)}.fit.poor{color:var(--loss)}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.seg.five button{font-size:14px;padding:4px 2px}
+.fits{display:flex;flex-wrap:wrap;gap:4px 12px;margin:7px 0 2px;font-size:13px;color:var(--mute)}
+.fits small{width:100%;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.fits b{font-weight:700}.fw-great{color:#5fe3a1}.fw-good{color:var(--ink)}.fw-stretch{color:#f0c36a}.fw-poor{color:#ff8a8d}
 .seg button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font:700 15px/1.1 "Barlow Condensed",sans-serif;padding:4px}
 .seg button[aria-pressed="true"]{background:var(--purple);border-color:var(--purple2);color:#fff}
 .seg button small{display:block;font:600 12px Barlow,sans-serif;color:var(--mute);margin-top:2px}
@@ -778,7 +783,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.8.2";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.0";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -917,7 +922,7 @@ function seriesStats(R) {
   const close = margins.filter(x => x.m <= 5), closeWon = close.filter(x => (iWon ? x.won : !x.won)).length;
   const pMe = ONL.power(DD, myL), pOp = ONL.power(DD, opL), edge = (iWon ? pMe - pOp : pOp - pMe);
   // the most common story in the winner's wins, from the game-by-game reason lines
-  const themes = { "their defence": /zone|press|switch|kept everyone/i, "matchups": /held|torched|matchup/i, "star power": /took over|scored|led/i, "pace": /tempo|ran them|half-court|running/i, "clutch": /close one|tight one/i };
+  const themes = { "their defence": /zone|press|switch|kept everyone/i, "the attack": /iso|paint|shooting|threes|ball movement|help defence|doubled|off the line|motion|smothered/i, "matchups": /held|torched|matchup/i, "star power": /took over|scored|led/i, "pace": /tempo|ran them|half-court|running/i, "clutch": /close one|tight one/i };
   const counts = {}; games.filter(g => (iWon ? g.won : !g.won)).forEach(g => { for (const [k, re] of Object.entries(themes)) if (re.test(g.why)) { counts[k] = (counts[k] || 0) + 1; break; } });
   const theme = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   return { mine, theirs, mvp, xf, top, iWon, winName, edge, close, closeWon, theme, st, pMe, pOp };
@@ -1094,6 +1099,7 @@ function showScoutPop() {
     <h3 id="scpt">${esc(oppName())}'s plan <span class="when">${scoutWhen(sc).toUpperCase()}</span></h3>
     <p class="snap">${sc.locked ? "Locked in when you scouted it." : "Not locked in yet when you scouted it, so they may have changed it since."}</p>
     <div class="dp"><span><small>Defence</small>${esc(scheme)}</span><span><small>Pace</small>${esc(pace)}</span></div>
+    <div class="dp"><span><small>Offence</small>${esc(DD.OFFENCES[pl.off || "bal"])}</span><span><small>Help defence</small>${esc(DD.HELPS[pl.help || "bal"])}</span></div>
     <ul class="splist">${rows}</ul>
     ${man ? "" : `<p class="hint" style="margin:6px 0 0">${pl.def === "zone" ? "Zone" : "Switching"}: no fixed matchups.</p>`}
     <button class="cta" data-act="close" type="button">Got it</button></div></div>`;
@@ -1105,6 +1111,8 @@ function planSummary(pl, myL, oppL) {
     const d = S5.find(x => pl.match[x] === key); if (d && oppL[d] && myL[key]) parts.push(`${last(oppL[d].name)} on ${last(myL[key].name)}`);
   }
   if (pl.assign && pl.assign.scorer && oppL[pl.assign.scorer]) parts.push(`${last(oppL[pl.assign.scorer].name)} as primary scorer`);
+  if (pl.off && pl.off !== "bal") parts.push(`${DD.OFFENCES[pl.off].toLowerCase()} offence`);
+  if (pl.help && pl.help !== "bal") parts.push(DD.HELPS[pl.help].toLowerCase());
   return parts.join(" · ");
 }
 function renderSeries(R) {
@@ -1127,6 +1135,7 @@ function renderSeries(R) {
       : `<p class="hint">${pl.def === "zone" ? "In a zone" : "When you switch everything"}, nobody has a fixed man, so matchups don't apply.</p>`}
     <h3>Pace</h3>
     <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}</button>`).join("")}</div>
+    ${styleHTML(myL, pl, oppL, showOdds() ? styleNums(myL, pl, oppL) : () => "")}
     <div class="planbar"><button class="ghost" id="ocoach" type="button">Coach's pick</button>
       ${scouted && scouted.plan ? `<button class="ghost scoutbtn" id="oscoutshow" type="button">Their plan <small>(${scoutWhen(scouted)})</small></button>`
         : `<button class="ghost" id="oscout" type="button" ${scouted ? "disabled" : ""}>${scouted ? "Scout used" : "Scout their plan (once)"}</button>`}</div>
@@ -1466,7 +1475,7 @@ function gtSeriesStats() {
   const top = all.reduce((b, x) => (!b || x.best.pts > b.best.pts ? x : b), null);
   const close = games.filter(x => Math.abs(x.us - x.them) <= 5), closeWon = close.filter(x => (iWon ? x.won : !x.won)).length;
   const pMe = g.power, pOp = o.power;
-  const themes = { "your defence": /zone|press|switch|kept everyone/i, "matchups": /held|torched|matchup/i, "star power": /took over|scored|led/i, "pace": /tempo|ran them|half-court|running/i, "clutch": /close one|tight one/i };
+  const themes = { "your defence": /zone|press|switch|kept everyone/i, "the attack": /iso|paint|shooting|threes|ball movement|help defence|doubled|off the line|motion|smothered/i, "matchups": /held|torched|matchup/i, "star power": /took over|scored|led/i, "pace": /tempo|ran them|half-court|running/i, "clutch": /close one|tight one/i };
   const counts = {}; games.filter(x => (iWon ? x.won : !x.won)).forEach(x => { for (const [k, re] of Object.entries(themes)) if (re.test(x.why)) { counts[k] = (counts[k] || 0) + 1; break; } });
   const theme = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   return { mine, theirs, mvp, xf, top, iWon, close, closeWon, theme, st, pMe, pOp, on: oname(o) };
@@ -1573,6 +1582,29 @@ function scoutHTML(o, me) {
   if (op.halfc - my.halfc > 0.5) out.push(`<li>Better half-court offence than yours</li>`); else if (my.halfc - op.halfc > 0.5) out.push(`<li>Weaker half-court offence than yours</li>`);
   return `<ul class="scout">${out.join("")}</ul>`;
 }
+// v1.9.0: offence style and help defence rows (Gauntlet and online). Fit labels always show; numbers (odds changes in
+// the Gauntlet, power effect vs their roster online) only with "Show coaching odds and numbers" on.
+const OFF_SHORT = { bal: "Balanced", iso: "Iso", paint: "Paint", shoot: "Shooting", motion: "Motion" };
+const HELP_SHORT = { bal: "Balanced", paint: "Pack paint", line: "Off the line", double: "Double star" };
+const fitWord = f => f >= 0.7 ? "Great" : f >= 0.45 ? "Good" : f >= 0.25 ? "Stretch" : "Poor";
+function styleHTML(myL, pl, oppL, dl) {
+  const F = DD.styleFits(myL, pl.assign), T = DD.styleFits(oppL, null), off = pl.off || "bal", help = pl.help || "bal";
+  const fits = X => ["iso", "paint", "shoot", "motion"].map(k => `<span>${OFF_SHORT[k]} <b class="fw-${fitWord(X[k]).toLowerCase()}">${fitWord(X[k])}</b></span>`).join("");
+  return `<h3>Offence</h3>
+    <div class="seg five">${Object.keys(OFF_SHORT).map(k => `<button type="button" data-off="${k}" aria-pressed="${off === k}">${OFF_SHORT[k]}${dl("off:" + k)}</button>`).join("")}</div>
+    <p class="fits"><small>Your fit</small>${fits(F)}</p>
+    <h3>Help defence</h3>
+    <div class="seg">${Object.keys(HELP_SHORT).map(k => `<button type="button" data-help="${k}" aria-pressed="${help === k}">${HELP_SHORT[k]}${dl("help:" + k)}</button>`).join("")}</div>
+    <p class="fits"><small>Their attack</small>${fits(T)}</p>`;
+}
+// Online numbers: power effect of each choice against their roster, assuming a balanced plan on their side (their real
+// plan is secret). Positive = good for you.
+function styleNums(myL, pl, oppL) {
+  const d = {}, C = 1.8;
+  for (const k of Object.keys(OFF_SHORT)) d["off:" + k] = Math.round(10 * C * DD.offEffect(myL, { ...pl, off: k }, oppL, null)) / 10;
+  for (const h of Object.keys(HELP_SHORT)) d["help:" + h] = -Math.round(10 * C * DD.offEffect(oppL, { off: "bal" }, myL, { help: h })) / 10;
+  return k => (d[k] ? `<small>${d[k] > 0 ? "+" : ""}${d[k].toFixed(1)}</small>` : `<small>±0</small>`);
+}
 function planHTML() {
   const g = S.gt, me = gtLineup(), o = oppById(g.opp), pl = g.plan, st = g.st, started = st.games.length > 0;
   let deltas = null, odds = null;
@@ -1580,6 +1612,8 @@ function planHTML() {
     const M = meSide(), O = opSide(); odds = DD.coachOdds(M, O, 300, started ? st : null);
     deltas = {}; for (const d of Object.keys(DD.SCHEMES)) deltas["def:" + d] = DD.coachOdds({ ...M, plan: { ...pl, def: d } }, O, 300, started ? st : null) - odds;
     for (const d of Object.keys(DD.PACES)) deltas["pace:" + d] = DD.coachOdds({ ...M, plan: { ...pl, pace: d } }, O, 300, started ? st : null) - odds;
+    for (const d of Object.keys(DD.OFFENCES)) deltas["off:" + d] = DD.coachOdds({ ...M, plan: { ...pl, off: d } }, O, 300, started ? st : null) - odds;
+    for (const d of Object.keys(DD.HELPS)) deltas["help:" + d] = DD.coachOdds({ ...M, plan: { ...pl, help: d } }, O, 300, started ? st : null) - odds;
   }
   const dl = k => deltas && deltas[k] ? `<small>${deltas[k] > 0 ? "+" : ""}${deltas[k]}%</small>` : deltas ? `<small>±0</small>` : "";
   const S5 = ["PG", "SG", "SF", "PF", "C"], op = g.oplan;
@@ -1589,7 +1623,7 @@ function planHTML() {
     <h3>Lineup <small>power ${f1(g.power)}${DD.outOfPosition(me).v ? ` · ${f1(DD.outOfPosition(me).v)} out of position` : ""}</small></h3>
     ${lineupHTML(me, S.lsel)}
     <h3>Scouting report <small>${esc(oname(o))}</small></h3>${scoutHTML(o, me)}
-    <p class="theyplay">They're playing <b>${esc(DD.SCHEMES[op.def].toLowerCase())}</b>${onKey && o.L[onKey] ? `, ${esc(last(o.L[onKey].name))} on ${esc(last(me[key].name))}` : ""}, ${op.pace === "push" ? "pushing the pace" : "in the half-court"}.</p>
+    <p class="theyplay">They're playing <b>${esc(DD.SCHEMES[op.def].toLowerCase())}</b>${onKey && o.L[onKey] ? `, ${esc(last(o.L[onKey].name))} on ${esc(last(me[key].name))}` : ""}, ${op.pace === "push" ? "pushing the pace" : "in the half-court"}${op.off && op.off !== "bal" ? `, attacking with <b>${esc(DD.OFFENCES[op.off].toLowerCase())}</b>` : ""}${op.help && op.help !== "bal" ? `, help defence: <b>${esc(DD.HELPS[op.help].toLowerCase())}</b>` : ""}.</p>
     <h3>${started ? `Adjust your plan <small>series ${st.w}-${st.l}</small>` : "Assignments"}</h3>
     ${rolesHTML(me, pl.assign, "data-arole")}
     <h3>Defence</h3>
@@ -1602,6 +1636,7 @@ function planHTML() {
       : `<p class="hint">${pl.def === "zone" ? "In a zone" : "When you switch everything"}, nobody has a fixed man, so matchups don't apply. Your matchups are kept for when you go back to man or press.</p>`}
     <h3>Pace</h3>
     <div class="seg two">${Object.entries(DD.PACES).map(([k, n]) => `<button type="button" data-pace="${k}" aria-pressed="${pl.pace === k}">${n}${dl("pace:" + k)}</button>`).join("")}</div>
+    ${styleHTML(me, pl, o.L, dl)}
     <div class="planbar"><button class="ghost" id="coachpick" type="button">Coach's pick</button>${odds != null ? `<span class="od">Series odds ${odds}%</span>` : ""}</div>
   </section>`;
 }
@@ -1805,7 +1840,7 @@ function showSettings() {
       <button type="button" id="sound" aria-pressed="${SFX.on}"><span>Sound</span><b class="snd">${ICON_SND(SFX.on)}&nbsp;${SFX.on ? "On" : "Off"}</b></button>
       <button type="button" id="details" aria-pressed="${view === "detailed"}"><span>Show advanced stats and roles</span><b>${view === "detailed" ? "On" : "Off"}</b></button>
       <button type="button" id="quickbtn" aria-pressed="${!!load("dd-quick")}"><span>Always quick play (skip roles in Classic)</span><b>${load("dd-quick") ? "On" : "Off"}</b></button>
-      <button type="button" id="oddsbtn" aria-pressed="${showOdds()}"><span>Show coaching odds (Gauntlet)</span><b>${showOdds() ? "On" : "Off"}</b></button>
+      <button type="button" id="oddsbtn" aria-pressed="${showOdds()}"><span>Show coaching odds and numbers</span><b>${showOdds() ? "On" : "Off"}</b></button>
       <button type="button" id="gpopbtn" aria-pressed="${gPopups()}"><span>Pop-up after every game (Gauntlet)</span><b>${gPopups() ? "On" : "Off"}</b></button>
       <button type="button" id="openhof"><span>Hall of Fame (saved teams)</span><b>›</b></button>
       <button type="button" data-act="info"><span>How power-ups work</span><b>›</b></button>
@@ -1886,7 +1921,7 @@ document.body.addEventListener("click", e => {
   if (b.id === "gplay") {
     const g = S.gt, st = g.st, me = meSide(), op = opSide(), o = oppById(g.opp);
     if (!st.games.length) g.odds0 = DD.coachOdds(me, op);
-    g.lastPlan = { assign: { ...g.plan.assign }, def: g.plan.def, pace: g.plan.pace };
+    g.lastPlan = { assign: { ...g.plan.assign }, def: g.plan.def, pace: g.plan.pace, off: g.plan.off, help: g.plan.help };
     const from = st.games.length;
     while (!sover(st)) {
       const x = DD.playGame(st, me, op, r);
@@ -1936,6 +1971,8 @@ document.body.addEventListener("click", e => {
   if (b.id === "quickbtn") { store("dd-quick", !load("dd-quick")); showSettings(); return; }
   if (b.dataset.def) { curPlan().def = b.dataset.def; SFX.pop(); planChanged(); return; }
   if (b.dataset.pace) { curPlan().pace = b.dataset.pace; SFX.pop(); planChanged(); return; }
+  if (b.dataset.off) { curPlan().off = b.dataset.off; SFX.pop(); planChanged(); return; }
+  if (b.dataset.help) { curPlan().help = b.dataset.help; SFX.pop(); planChanged(); return; }
   if (b.id === "coachpick") { const o = oppById(S.gt.opp); S.gt.plan = DD.coachPlan(gtLineup(), o.L, null); SFX.ding(); render(); return; }
   if (b.id === "ccoach") { S.assign = DD.coachRoles(lineup()); SFX.ding(); render(); return; }
   if (b.id === "playseason") { finish(); render(); window.scrollTo({ top: 0 }); return; }
