@@ -26,6 +26,9 @@
 :root{color-scheme:dark;--bg:#0b0f15;--panel:#141b25;--panel2:#1c2531;--line:#2a3442;--ink:#f3eee6;--mute:#9aa4b2;--orange:#ff7a1a;--orange2:#ff9a4d;--purple:#8b3dff;--purple2:#a86bff;--win:#25c48a;--loss:#ff4d5e;--gold:#f2c14e;--blue:#4f8fff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+/* v1.9.7: no double-tap zoom (pinch zoom and scrolling still work); set on everything because touch-action
+   doesn't pass through scrolling boxes like the picker */
+*{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -796,7 +799,7 @@ function render() {
    ONLINE holds the connection and this phone's side; the room itself (shared by both phones) is ONLINE.room.
    While the online view is open, S is a draft-screen state built from the room, so the court, the list and the
    reels are the same as in single player. The solo game waits in ONLINE.solo. */
-const APP_VERSION = "v1.9.6";                       // keep in step with sw.js
+const APP_VERSION = "v1.9.7";                       // keep in step with sw.js
 let ONLINE = null;
 if (!window.NET) window.NET = { available: () => false, now: () => Date.now() };   // online.js missing: online mode stays off, nothing else breaks
 const oppName = () => { const R = ONLINE && ONLINE.room; return R && R.players[ONL.other(ONLINE.me)] ? R.players[ONL.other(ONLINE.me)].name : "Opponent"; };
@@ -2181,6 +2184,25 @@ document.body.addEventListener("click", e => {
     try { navigator.clipboard.writeText(t).then(() => toast("Result copied"), show); } catch (err) { show(); } }
 });
 document.addEventListener("pointerdown", () => SFX.ready(), { once: true });
+// v1.9.7: after a pinch zoom, ease the page back to normal size once your fingers lift. Best effort: iOS always lets
+// people pinch, so we briefly cap the zoom at 100% (which makes Safari zoom back out) and then lift the cap again.
+(function snapBackZoom() {
+  const vv = window.visualViewport, meta = document.querySelector('meta[name="viewport"]');
+  if (!vv || !meta) return;
+  const base = meta.getAttribute("content"); let fingers = 0, timer = null;
+  const check = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (fingers > 0 || vv.scale <= 1.01) return;
+      meta.setAttribute("content", base + ", maximum-scale=1");
+      setTimeout(() => meta.setAttribute("content", base), 400);
+    }, 350);
+  };
+  document.addEventListener("touchstart", e => { fingers = e.touches.length; clearTimeout(timer); }, { passive: true });
+  document.addEventListener("touchend", e => { fingers = e.touches.length; if (!fingers) check(); }, { passive: true });
+  document.addEventListener("touchcancel", e => { fingers = e.touches.length; if (!fingers) check(); }, { passive: true });
+  vv.addEventListener("resize", () => { if (!fingers) check(); });
+})();
 function setRole(assign, k, v) {
   // one offensive role, one defensive role and Leader per player (scorer + floor general may share)
   if (v) for (const x of DD.ROLES) if (x.k !== k && assign[x.k] === v && !DD.canHold({ [x.k]: v }, k, v)) delete assign[x.k];
